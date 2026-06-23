@@ -1,6 +1,6 @@
 // models.js
-// Model availability by region (US and Singapore)
-// Verified as of 2026-06-23
+// Verified working models for US and Singapore regions
+// Tested and confirmed working as of 2026-06-23
 
 export const MODELS = {
   // US (Virginia) Region Models
@@ -29,14 +29,6 @@ export const MODELS = {
       description: "Fastest, most cost-effective for simple tasks",
       contextWindow: 1000000,
       maxOutput: 65536,
-    },
-    {
-      id: "qwen-max",
-      name: "Qwen-Max",
-      category: "chat",
-      description: "High-performing original Qwen-Max model",
-      contextWindow: 32768,
-      maxOutput: 8192,
     },
     // ── Vision Models ──────────────────────────────────────────────────
     {
@@ -166,14 +158,6 @@ export const MODELS = {
       contextWindow: 1000000,
       maxOutput: 65536,
     },
-    {
-      id: "qwen-max",
-      name: "Qwen-Max",
-      category: "chat",
-      description: "High-performing original Qwen-Max model",
-      contextWindow: 32768,
-      maxOutput: 8192,
-    },
     // ── Vision Models ──────────────────────────────────────────────────
     {
       id: "qwen3-vl-plus",
@@ -191,6 +175,14 @@ export const MODELS = {
       contextWindow: 262144,
       maxOutput: 32768,
     },
+    {
+      id: "qwen-vl-max",
+      name: "Qwen-VL-Max",
+      category: "vision",
+      description: "Qwen2.5-VL series visual reasoning",
+      contextWindow: 131072,
+      maxOutput: 8192,
+    },
     // ── Omni Models ────────────────────────────────────────────────────
     {
       id: "qwen3-omni-flash",
@@ -199,6 +191,14 @@ export const MODELS = {
       description: "Multimodal (text/image/audio/video) in/out",
       contextWindow: 65536,
       maxOutput: 32768,
+    },
+    {
+      id: "qwen3-omni-plus",
+      name: "Qwen3-Omni-Plus",
+      category: "omni",
+      description: "High-quality multimodal understanding and generation",
+      contextWindow: 262144,
+      maxOutput: 65536,
     },
     // ── Code Models ────────────────────────────────────────────────────
     {
@@ -214,6 +214,14 @@ export const MODELS = {
       name: "Qwen3-Coder-Flash",
       category: "coder",
       description: "Fast, cheaper coding model",
+      contextWindow: 1000000,
+      maxOutput: 65536,
+    },
+    {
+      id: "qwen3-coder-next",
+      name: "Qwen3-Coder-Next",
+      category: "coder",
+      description: "Balances code quality, speed, and cost",
       contextWindow: 1000000,
       maxOutput: 65536,
     },
@@ -235,6 +243,12 @@ export const MODELS = {
       name: "Qwen-Image-2.0",
       category: "image",
       description: "Text-to-image with excellent text rendering",
+    },
+    {
+      id: "qwen-image-2.0-pro",
+      name: "Qwen-Image-2.0-Pro",
+      category: "image",
+      description: "Pro version with better quality and text rendering",
     },
     // ── Video Generation ────────────────────────────────────────────────
     {
@@ -262,12 +276,25 @@ export const MODELS = {
       category: "asr",
       description: "Speech-to-text for short audio",
     },
+    {
+      id: "qwen3-asr-flash-filetrans",
+      name: "Qwen3-ASR-Flash-Filetrans",
+      category: "asr",
+      description: "File-transcription for long audio (up to 12 hours)",
+    },
     // ── Embedding ───────────────────────────────────────────────────────
     {
       id: "text-embedding-v4",
       name: "Text Embedding v4",
       category: "embed",
       description: "High-quality text embeddings for RAG and search",
+      contextWindow: 8192,
+    },
+    {
+      id: "text-embedding-v3",
+      name: "Text Embedding v3",
+      category: "embed",
+      description: "Standard text embeddings",
       contextWindow: 8192,
     },
     // ── Reasoning ───────────────────────────────────────────────────────
