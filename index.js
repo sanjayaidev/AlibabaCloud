@@ -4,6 +4,8 @@ import { MODELS, getModelById } from "./models.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fetch from "node-fetch";
+import multer from "multer";
+import FormData from "form-data";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -11,17 +13,24 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY;
-const ALIBABA_BASE_URL =
-  process.env.ALIBABA_BASE_URL ||
-  "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
-// ── In-memory usage tracking (per model) ─────────────────────────────────────
-// In production, replace this with a database (Redis, PostgreSQL, etc.)
+// ── Base URLs ─────────────────────────────────────────────────────────────────
+// Compatible-mode (OpenAI-compatible): chat, embeddings
+const ALIBABA_COMPAT_URL =
+  process.env.ALIBABA_BASE_URL ||
+  "https://dashscope-us.aliyuncs.com/compatible-mode/v1";
+
+// Native DashScope task API: image gen, ASR file-trans, TTS, video
+const DASHSCOPE_NATIVE_URL =
+  process.env.DASHSCOPE_NATIVE_URL ||
+  "https://dashscope-intl.aliyuncs.com/api/v1";
+
+// ── Multer (in-memory file uploads for ASR) ───────────────────────────────────
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
+
+// ── In-memory usage tracking ──────────────────────────────────────────────────
 const usageTracker = new Map();
 
-/**
- * Get or create usage record for a model
- */
 function getUsageRecord(modelId) {
   if (!usageTracker.has(modelId)) {
     usageTracker.set(modelId, {
@@ -37,106 +46,88 @@ function getUsageRecord(modelId) {
   return usageTracker.get(modelId);
 }
 
-/**
- * Update usage record after a successful API call
- */
-function updateUsage(modelId, inputTokens, outputTokens) {
-  const record = getUsageRecord(modelId);
-  record.totalRequests += 1;
-  record.totalInputTokens += inputTokens || 0;
-  record.totalOutputTokens += outputTokens || 0;
-  record.totalTokens += (inputTokens || 0) + (outputTokens || 0);
-  record.lastUsedAt = new Date().toISOString();
-  return record;
+function updateUsage(modelId, inputTokens = 0, outputTokens = 0) {
+  const r = getUsageRecord(modelId);
+  r.totalRequests += 1;
+  r.totalInputTokens += inputTokens;
+  r.totalOutputTokens += outputTokens;
+  r.totalTokens += inputTokens + outputTokens;
+  r.lastUsedAt = new Date().toISOString();
+  return r;
 }
 
-/**
- * Increment error count for a model
- */
 function recordError(modelId) {
-  const record = getUsageRecord(modelId);
-  record.errors += 1;
-  return record;
+  const r = getUsageRecord(modelId);
+  r.errors += 1;
+  return r;
 }
 
-/**
- * Get all usage records
- */
 function getAllUsage() {
-  const result = [];
-  for (const [modelId, record] of usageTracker) {
-    const model = getModelById(modelId);
-    result.push({
-      ...record,
-      modelName: model?.name || modelId,
-      category: model?.category || "unknown",
-      freeQuota: model?.freeQuota || false,
-      freeQuotaDetail: model?.freeQuotaDetail || null,
-    });
-  }
-  return result;
+  return [...usageTracker.values()].map((record) => {
+    const model = getModelById(record.modelId);
+    return { ...record, modelName: model?.name || record.modelId, category: model?.category || "unknown" };
+  });
 }
 
-/**
- * Get usage for a specific model
- */
-function getModelUsage(modelId) {
-  const record = getUsageRecord(modelId);
-  const model = getModelById(modelId);
+// ── Auth helper ───────────────────────────────────────────────────────────────
+function requireApiKey(req, res) {
+  if (!ALIBABA_API_KEY) {
+    res.status(500).json({ error: "ALIBABA_API_KEY is not configured on this server." });
+    return false;
+  }
+  return true;
+}
+
+function aliHeaders(extra = {}) {
   return {
-    ...record,
-    modelName: model?.name || modelId,
-    category: model?.category || "unknown",
-    freeQuota: model?.freeQuota || false,
-    freeQuotaDetail: model?.freeQuotaDetail || null,
+    Authorization: `Bearer ${ALIBABA_API_KEY}`,
+    ...extra,
   };
 }
 
 // ── Middleware ────────────────────────────────────────────────────────────────
-app.use(
-  cors({
-    origin: process.env.ALLOWED_ORIGINS
-      ? process.env.ALLOWED_ORIGINS.split(",")
-      : "*",
-    methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+app.use(cors({
+  origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : "*",
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
 app.use(express.json({ limit: "10mb" }));
-
-// ── Serve static files from public directory ──────────────────────────────
 app.use(express.static(path.join(__dirname, "public")));
 
-// ── Health / info ─────────────────────────────────────────────────────────────
+// ── Root ──────────────────────────────────────────────────────────────────────
 app.get("/", (req, res) => {
-  // Check if the request wants HTML (browser) or JSON (API)
-  const acceptHeader = req.headers.accept || "";
-  if (acceptHeader.includes("text/html")) {
-    // Serve the HTML file
-    res.sendFile(path.join(__dirname, "public", "index.html"));
-  } else {
-    // Serve JSON for API clients
-    res.json({
-      name: "Alibaba Cloud Model Studio Proxy",
-      version: "1.0.0",
-      region: "ap-southeast-1 (Singapore)",
-      endpoints: {
-        health: "GET /health",
-        models: "GET /models",
-        modelDetail: "GET /models/:id",
-        chat: "POST /v1/chat/completions",
-        embeddings: "POST /v1/embeddings",
-      },
-      docs: "https://www.alibabacloud.com/help/en/model-studio/",
-    });
+  const accept = req.headers.accept || "";
+  if (accept.includes("text/html")) {
+    return res.sendFile(path.join(__dirname, "public", "index.html"));
   }
+  res.json({
+    name: "Sanjay AI Hub — Alibaba Cloud Model Studio Proxy",
+    version: "2.0.0",
+    region: "us-east-1 (Virginia)",
+    compatUrl: ALIBABA_COMPAT_URL,
+    endpoints: {
+      health:      "GET  /health",
+      models:      "GET  /models",
+      usage:       "GET  /usage",
+      chat:        "POST /v1/chat/completions   (streaming ✓)",
+      embeddings:  "POST /v1/embeddings",
+      asrFile:     "POST /v1/audio/transcriptions  (multipart/form-data)",
+      tts:         "POST /v1/audio/speech",
+      imageGen:    "POST /v1/images/generations",
+      videoGen:    "POST /v1/videos/generations",
+      videoPoll:   "GET  /v1/videos/task/:taskId",
+    },
+  });
 });
 
+// ── Health ────────────────────────────────────────────────────────────────────
 app.get("/health", (req, res) => {
   res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
     apiKeyConfigured: !!ALIBABA_API_KEY,
+    region: "us-east-1 (Virginia)",
+    compatUrl: ALIBABA_COMPAT_URL,
   });
 });
 
@@ -144,215 +135,452 @@ app.get("/health", (req, res) => {
 app.get("/models", (req, res) => {
   const { category, hasFreeQuota } = req.query;
   let list = MODELS;
-
-  if (category) {
-    list = list.filter(
-      (m) => m.category.toLowerCase() === category.toLowerCase()
-    );
-  }
-  if (hasFreeQuota === "true") {
-    list = list.filter((m) => m.freeQuota);
-  }
-
-  res.json({
-    total: list.length,
-    models: list,
-  });
+  if (category)              list = list.filter((m) => m.category.toLowerCase() === category.toLowerCase());
+  if (hasFreeQuota === "true") list = list.filter((m) => m.freeQuota);
+  res.json({ total: list.length, models: list });
 });
 
 app.get("/models/:id", (req, res) => {
   const model = getModelById(req.params.id);
-  if (!model) {
-    return res.status(404).json({ error: `Model '${req.params.id}' not found` });
-  }
+  if (!model) return res.status(404).json({ error: `Model '${req.params.id}' not found` });
   res.json(model);
 });
 
-// ── Usage tracking endpoints ──────────────────────────────────────────────────
+// ── Usage ─────────────────────────────────────────────────────────────────────
 app.get("/usage", (req, res) => {
   const { modelId } = req.query;
   if (modelId) {
-    res.json(getModelUsage(modelId));
-  } else {
-    res.json({
-      totalModels: usageTracker.size,
-      usage: getAllUsage(),
-    });
+    const record = getUsageRecord(modelId);
+    const model  = getModelById(modelId);
+    return res.json({ ...record, modelName: model?.name || modelId, category: model?.category || "unknown" });
   }
+  res.json({ totalModels: usageTracker.size, usage: getAllUsage() });
 });
 
 app.get("/usage/:modelId", (req, res) => {
-  res.json(getModelUsage(req.params.modelId));
+  const record = getUsageRecord(req.params.modelId);
+  const model  = getModelById(req.params.modelId);
+  res.json({ ...record, modelName: model?.name || req.params.modelId, category: model?.category || "unknown" });
 });
 
-// ── Auth guard ────────────────────────────────────────────────────────────────
-app.use((req, res, next) => {
-  // Skip auth check for static files and health endpoints
-  if (req.path === '/' || req.path === '/health' || req.path.startsWith('/models')) {
-    return next();
-  }
-  
-  if (!ALIBABA_API_KEY) {
-    return res.status(500).json({
-      error:
-        "ALIBABA_API_KEY environment variable is not configured on this server.",
-    });
-  }
-  next();
-});
-
-// ── Direct API handler for chat completions ───────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/chat/completions  (OpenAI-compatible, supports streaming) ─────────────
+// ─────────────────────────────────────────────────────────────────────────────
 app.post("/v1/chat/completions", async (req, res) => {
-  const { model, messages, ...options } = req.body;
+  if (!requireApiKey(req, res)) return;
 
-  if (!model) {
-    return res.status(400).json({ error: "Model is required" });
-  }
-
-  if (!messages || !Array.isArray(messages)) {
-    return res.status(400).json({ error: "Messages array is required" });
-  }
+  const { model, messages, stream = false, ...options } = req.body;
+  if (!model)    return res.status(400).json({ error: "model is required" });
+  if (!messages) return res.status(400).json({ error: "messages is required" });
 
   const modelInfo = getModelById(model);
-  if (!modelInfo) {
-    console.warn(`⚠  Unknown model requested: ${model}`);
-  } else {
-    console.log(`✓ Model: ${modelInfo.id} (${modelInfo.category})`);
-  }
+  console.log(`➜ chat/completions  model=${model}  stream=${stream}  category=${modelInfo?.category || "unknown"}`);
 
   try {
-    console.log(`➜ Calling Alibaba API for ${model}...`);
-
-    const response = await fetch(`${ALIBABA_BASE_URL}/chat/completions`, {
+    const upstreamRes = await fetch(`${ALIBABA_COMPAT_URL}/chat/completions`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${ALIBABA_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        ...options,
-      }),
+      headers: aliHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ model, messages, stream, ...options }),
     });
 
-    const data = await response.json();
+    // ── Streaming path ────────────────────────────────────────────────────
+    if (stream) {
+      if (!upstreamRes.ok) {
+        // Try to forward the error body
+        const errText = await upstreamRes.text();
+        console.error(`❌ upstream ${upstreamRes.status}:`, errText);
+        recordError(model);
+        res.status(upstreamRes.status).set("Content-Type", "application/json").send(errText);
+        return;
+      }
 
-    if (!response.ok) {
-      recordError(model);
-      console.error(`❌ Alibaba API error: ${response.status}`, data);
-      return res.status(response.status).json(data);
+      res.set({
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no", // disable nginx buffering on Railway
+      });
+      res.flushHeaders();
+
+      // Pipe SSE chunks straight through to the client
+      upstreamRes.body.on("data", (chunk) => res.write(chunk));
+      upstreamRes.body.on("end",  () => res.end());
+      upstreamRes.body.on("error", (err) => {
+        console.error("❌ stream error:", err.message);
+        recordError(model);
+        res.end();
+      });
+      return;
     }
 
-    // Extract token usage from response
+    // ── Non-streaming path ────────────────────────────────────────────────
+    const data = await upstreamRes.json();
+    if (!upstreamRes.ok) {
+      recordError(model);
+      console.error(`❌ upstream ${upstreamRes.status}:`, data);
+      return res.status(upstreamRes.status).json(data);
+    }
+
     const usage = data.usage || {};
-    const inputTokens = usage.prompt_tokens || 0;
-    const outputTokens = usage.completion_tokens || 0;
+    updateUsage(model, usage.prompt_tokens || 0, usage.completion_tokens || 0);
+    console.log(`✓ chat ok  tokens=${usage.total_tokens || 0}`);
+    res.json(data);
+  } catch (err) {
+    recordError(model);
+    console.error("❌ chat error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
 
-    // Update usage tracking
-    updateUsage(model, inputTokens, outputTokens);
+// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/embeddings ────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+app.post("/v1/embeddings", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
 
-    console.log(
-      `✓ Success: ${inputTokens + outputTokens} tokens (${inputTokens} in, ${outputTokens} out)`
+  const { model, input, ...options } = req.body;
+  if (!model) return res.status(400).json({ error: "model is required" });
+  if (!input) return res.status(400).json({ error: "input is required" });
+
+  console.log(`➜ embeddings  model=${model}`);
+
+  try {
+    const upstreamRes = await fetch(`${ALIBABA_COMPAT_URL}/embeddings`, {
+      method: "POST",
+      headers: aliHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ model, input, ...options }),
+    });
+
+    const data = await upstreamRes.json();
+    if (!upstreamRes.ok) {
+      recordError(model);
+      console.error(`❌ upstream ${upstreamRes.status}:`, data);
+      return res.status(upstreamRes.status).json(data);
+    }
+
+    const tokens = data.usage?.total_tokens || 0;
+    updateUsage(model, tokens, 0);
+    console.log(`✓ embeddings ok  tokens=${tokens}`);
+    res.json(data);
+  } catch (err) {
+    recordError(model);
+    console.error("❌ embeddings error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/audio/transcriptions  (ASR — file upload) ────────────────────────────
+// Docs: https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api
+// DashScope native endpoint, not compatible-mode.
+// ─────────────────────────────────────────────────────────────────────────────
+app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => {
+  if (!requireApiKey(req, res)) return;
+
+  const model    = req.body.model || "qwen3-asr-flash";
+  const language = req.body.language || "auto";
+
+  if (!req.file) return res.status(400).json({ error: "file is required (multipart/form-data)" });
+
+  console.log(`➜ ASR  model=${model}  file=${req.file.originalname}  size=${req.file.size}`);
+
+  try {
+    // DashScope ASR accepts multipart upload directly
+    const form = new FormData();
+    form.append("model", model);
+    form.append("file", req.file.buffer, {
+      filename: req.file.originalname,
+      contentType: req.file.mimetype,
+    });
+    if (language && language !== "auto") form.append("language", language);
+
+    const upstreamRes = await fetch(
+      `${DASHSCOPE_NATIVE_URL}/services/audio/asr/transcription`,
+      {
+        method: "POST",
+        headers: { ...aliHeaders(), ...form.getHeaders() },
+        body: form,
+      }
     );
 
-    res.json(data);
-  } catch (error) {
+    const data = await upstreamRes.json();
+    if (!upstreamRes.ok) {
+      recordError(model);
+      console.error(`❌ ASR upstream ${upstreamRes.status}:`, data);
+      return res.status(upstreamRes.status).json(data);
+    }
+
+    // Normalize to OpenAI-compatible shape: { text: "..." }
+    const text =
+      data.output?.results?.[0]?.transcription ||
+      data.output?.text ||
+      data.text ||
+      "";
+
+    updateUsage(model, 0, 0); // tokens not reported for ASR
+    console.log(`✓ ASR ok  chars=${text.length}`);
+    res.json({ text, raw: data });
+  } catch (err) {
     recordError(model);
-    console.error("❌ Request error:", error.message);
-    res.status(502).json({
-      error: "Bad gateway",
-      detail: error.message,
-      message: "Failed to connect to Alibaba Cloud. Check your API key and network.",
-    });
+    console.error("❌ ASR error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
 });
 
-// ── Direct API handler for embeddings ─────────────────────────────────────────
-app.post("/v1/embeddings", async (req, res) => {
-  const { model, input, ...options } = req.body;
+// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/audio/speech  (TTS) ───────────────────────────────────────────────────
+// Docs: https://www.alibabacloud.com/help/en/model-studio/qwen-tts-api
+// DashScope native, returns audio bytes.
+// ─────────────────────────────────────────────────────────────────────────────
+app.post("/v1/audio/speech", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
 
-  if (!model) {
-    return res.status(400).json({ error: "Model is required" });
-  }
+  const { model = "qwen3-tts", input, voice = "longhua", speed = 1.0, format = "mp3" } = req.body;
+  if (!input) return res.status(400).json({ error: "input (text) is required" });
 
-  if (!input) {
-    return res.status(400).json({ error: "Input is required" });
-  }
-
-  const modelInfo = getModelById(model);
-  if (!modelInfo) {
-    console.warn(`⚠  Unknown model requested: ${model}`);
-  } else {
-    console.log(`✓ Model: ${modelInfo.id} (${modelInfo.category})`);
-  }
+  console.log(`➜ TTS  model=${model}  voice=${voice}  chars=${input.length}`);
 
   try {
-    console.log(`➜ Calling Alibaba API for embeddings (${model})...`);
+    const upstreamRes = await fetch(
+      `${DASHSCOPE_NATIVE_URL}/services/audio/tts/call`,
+      {
+        method: "POST",
+        headers: aliHeaders({ "Content-Type": "application/json", "X-DashScope-DataInspection": "enable" }),
+        body: JSON.stringify({
+          model,
+          input: { text: input },
+          parameters: { voice, speed, format },
+        }),
+      }
+    );
 
-    const response = await fetch(`${ALIBABA_BASE_URL}/embeddings`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${ALIBABA_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model,
-        input,
-        ...options,
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
+    if (!upstreamRes.ok) {
+      const errData = await upstreamRes.json().catch(() => ({}));
       recordError(model);
-      console.error(`❌ Alibaba API error: ${response.status}`, data);
-      return res.status(response.status).json(data);
+      console.error(`❌ TTS upstream ${upstreamRes.status}:`, errData);
+      return res.status(upstreamRes.status).json(errData);
     }
 
-    // Extract token usage from response
-    const usage = data.usage || {};
-    const inputTokens = usage.prompt_tokens || 0;
+    // DashScope TTS returns audio bytes directly
+    const contentType = upstreamRes.headers.get("content-type") || "audio/mpeg";
+    res.set("Content-Type", contentType);
 
-    // Update usage tracking
-    updateUsage(model, inputTokens, 0);
-
-    console.log(`✓ Success: ${inputTokens} tokens`);
-
-    res.json(data);
-  } catch (error) {
-    recordError(model);
-    console.error("❌ Request error:", error.message);
-    res.status(502).json({
-      error: "Bad gateway",
-      detail: error.message,
-      message: "Failed to connect to Alibaba Cloud. Check your API key and network.",
+    upstreamRes.body.on("data",  (chunk) => res.write(chunk));
+    upstreamRes.body.on("end",   () => { updateUsage(model, 0, 0); res.end(); });
+    upstreamRes.body.on("error", (err) => {
+      recordError(model);
+      console.error("❌ TTS stream error:", err.message);
+      res.end();
     });
+  } catch (err) {
+    recordError(model);
+    console.error("❌ TTS error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/images/generations  (text-to-image) ──────────────────────────────────
+// Docs: https://www.alibabacloud.com/help/en/model-studio/text-to-image
+// Async task: submit → poll for result.
+// ─────────────────────────────────────────────────────────────────────────────
+app.post("/v1/images/generations", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
+
+  const { model = "qwen-image-2.0", prompt, n = 1, size = "1024*1024" } = req.body;
+  if (!prompt) return res.status(400).json({ error: "prompt is required" });
+
+  // DashScope uses "1024*1024" format instead of "1024x1024"
+  const dashSize = size.replace("x", "*");
+
+  console.log(`➜ image gen  model=${model}  size=${dashSize}  n=${n}`);
+
+  try {
+    // 1. Submit the task
+    const submitRes = await fetch(
+      `${DASHSCOPE_NATIVE_URL}/services/aigc/text2image/image-synthesis`,
+      {
+        method: "POST",
+        headers: aliHeaders({
+          "Content-Type": "application/json",
+          "X-DashScope-Async": "enable",
+        }),
+        body: JSON.stringify({
+          model,
+          input: { prompt },
+          parameters: { size: dashSize, n },
+        }),
+      }
+    );
+
+    const submitData = await submitRes.json();
+    if (!submitRes.ok) {
+      recordError(model);
+      console.error(`❌ image submit ${submitRes.status}:`, submitData);
+      return res.status(submitRes.status).json(submitData);
+    }
+
+    const taskId = submitData.output?.task_id;
+    if (!taskId) {
+      recordError(model);
+      return res.status(502).json({ error: "No task_id in response", raw: submitData });
+    }
+
+    console.log(`  task_id=${taskId}  polling…`);
+
+    // 2. Poll until done (max 60 s)
+    const result = await pollTask(taskId, "image");
+    if (result.error) {
+      recordError(model);
+      return res.status(500).json(result);
+    }
+
+    // 3. Normalise to OpenAI shape: { data: [{ url }] }
+    const images = (result.output?.results || []).map((r) => ({ url: r.url }));
+    updateUsage(model, 0, 0);
+    console.log(`✓ image gen ok  count=${images.length}`);
+    res.json({ created: Math.floor(Date.now() / 1000), data: images });
+  } catch (err) {
+    recordError(model);
+    console.error("❌ image gen error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/videos/generations  (text-to-video) ──────────────────────────────────
+// Docs: https://www.alibabacloud.com/help/en/model-studio/wan-api
+// ─────────────────────────────────────────────────────────────────────────────
+app.post("/v1/videos/generations", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
+
+  const { model = "wan2.6-t2v", prompt, duration = 5, resolution = "720p" } = req.body;
+  if (!prompt) return res.status(400).json({ error: "prompt is required" });
+
+  console.log(`➜ video gen  model=${model}  duration=${duration}s  res=${resolution}`);
+
+  try {
+    const submitRes = await fetch(
+      `${DASHSCOPE_NATIVE_URL}/services/aigc/video-generation/video-synthesis`,
+      {
+        method: "POST",
+        headers: aliHeaders({
+          "Content-Type": "application/json",
+          "X-DashScope-Async": "enable",
+        }),
+        body: JSON.stringify({
+          model,
+          input: { text: prompt },
+          parameters: { duration, resolution },
+        }),
+      }
+    );
+
+    const submitData = await submitRes.json();
+    if (!submitRes.ok) {
+      recordError(model);
+      console.error(`❌ video submit ${submitRes.status}:`, submitData);
+      return res.status(submitRes.status).json(submitData);
+    }
+
+    const taskId = submitData.output?.task_id;
+    if (!taskId) {
+      recordError(model);
+      return res.status(502).json({ error: "No task_id in response", raw: submitData });
+    }
+
+    console.log(`  task_id=${taskId}  returning to client for polling`);
+    // Return immediately so the frontend can poll — video tasks take minutes
+    res.json({ task_id: taskId, status: "PENDING", output: { task_id: taskId, task_status: "PENDING" } });
+  } catch (err) {
+    recordError(model);
+    console.error("❌ video gen error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ── /v1/videos/task/:taskId  (poll video task) ───────────────────────────────
+app.get("/v1/videos/task/:taskId", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
+
+  const { taskId } = req.params;
+  console.log(`➜ poll video task  task_id=${taskId}`);
+
+  try {
+    const pollRes = await fetch(
+      `${DASHSCOPE_NATIVE_URL}/tasks/${taskId}`,
+      { headers: aliHeaders() }
+    );
+
+    const data = await pollRes.json();
+    if (!pollRes.ok) {
+      console.error(`❌ poll ${pollRes.status}:`, data);
+      return res.status(pollRes.status).json(data);
+    }
+
+    // Normalize: extract video_url if succeeded
+    const status    = data.output?.task_status;
+    const videoUrl  = data.output?.video_url || data.output?.results?.[0]?.url;
+    console.log(`  task_status=${status}  url=${videoUrl || "(none)"}`);
+
+    res.json({
+      task_id:    taskId,
+      status,
+      video_url:  videoUrl || null,
+      output:     data.output,
+      raw:        data,
+    });
+  } catch (err) {
+    console.error("❌ poll error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ── Shared task-poller for synchronous wait (used by image gen) ───────────────
+// ─────────────────────────────────────────────────────────────────────────────
+async function pollTask(taskId, type = "image", maxAttempts = 24, intervalMs = 2500) {
+  for (let i = 0; i < maxAttempts; i++) {
+    await new Promise((r) => setTimeout(r, intervalMs));
+    try {
+      const pollRes  = await fetch(`${DASHSCOPE_NATIVE_URL}/tasks/${taskId}`, { headers: aliHeaders() });
+      const pollData = await pollRes.json();
+      const status   = pollData.output?.task_status;
+
+      console.log(`  poll[${i + 1}]  status=${status}`);
+
+      if (status === "SUCCEEDED") return pollData;
+      if (status === "FAILED")    return { error: pollData.output?.message || "Task failed", raw: pollData };
+    } catch (err) {
+      console.error(`  poll[${i + 1}] error:`, err.message);
+    }
+  }
+  return { error: `Timed out after ${maxAttempts} polls`, task_id: taskId };
+}
+
+// ── 404 catch-all ─────────────────────────────────────────────────────────────
+app.use((req, res) => {
+  res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🚀  Alibaba Cloud Model Studio Proxy`);
-  console.log(`   Port     : ${PORT}`);
-  console.log(`   Region   : US/China (dashscope.aliyuncs.com)`);
-  console.log(`   Base URL : ${ALIBABA_BASE_URL}`);
-  console.log(`   API key  : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
-  console.log(`\n   GET  /models              — full model catalogue`);
-  console.log(`   GET  /models?hasFreeQuota=true — free-trial models only`);
-  console.log(`   GET  /usage               — usage statistics for all models`);
-  console.log(`   GET  /usage/:modelId      — usage for a specific model`);
-  console.log(`   POST /v1/chat/completions  — direct API call with usage tracking`);
-  console.log(`   POST /v1/embeddings        — direct API call with usage tracking`);
-  console.log(`\n   🌐 UI available at http://localhost:${PORT}/\n`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`\n🚀  Sanjay AI Hub — Alibaba Cloud Model Studio Proxy`);
+  console.log(`   Port        : ${PORT}`);
+  console.log(`   Compat URL  : ${ALIBABA_COMPAT_URL}`);
+  console.log(`   Native URL  : ${DASHSCOPE_NATIVE_URL}`);
+  console.log(`   API key     : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING — set ALIBABA_API_KEY"}`);
+  console.log(`\n   GET  /health`);
+  console.log(`   GET  /models`);
+  console.log(`   GET  /usage`);
+  console.log(`   POST /v1/chat/completions   (streaming ✓)`);
+  console.log(`   POST /v1/embeddings`);
+  console.log(`   POST /v1/audio/transcriptions`);
+  console.log(`   POST /v1/audio/speech`);
+  console.log(`   POST /v1/images/generations`);
+  console.log(`   POST /v1/videos/generations`);
+  console.log(`   GET  /v1/videos/task/:id\n`);
 });
 
-// Handle uncaught errors
-process.on('uncaughtException', (err) => {
-  console.error('Uncaught Exception:', err);
-});
-
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-});
+process.on("uncaughtException",    (err) => console.error("Uncaught Exception:", err));
+process.on("unhandledRejection",   (reason) => console.error("Unhandled Rejection:", reason));
