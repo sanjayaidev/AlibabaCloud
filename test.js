@@ -30,6 +30,140 @@ const TEST_FIRST_FRAME_URL = 'https://help-static-aliyun-doc.aliyuncs.com/file-m
 
 const QWEN_IMAGE_ALLOWED_SIZE = '1328*1328';
 
+// ── Previously Failed Models Only ──────────────────────────────────────────
+const FAILED_MODELS = {
+  llm: [
+    'qwen-vl-ocr-2025-11-20',
+    'wan2.2-kf2v-flash',
+    'qvq-max',
+    'qwen3-14b',
+    'qwen-plus-2025-07-14',
+    'qwen-vl-ocr',
+  ],
+
+  vision: [
+    'wan2.1-vace-plus',
+    'wan2.7-videoedit',
+    'wan2.1-kf2v-plus',
+    'qwen-image-edit-plus',
+    'happyhorse-1.1-i2v',
+    'qwen-image-edit-plus-2025-10-30',
+    'wan2.7-i2v',
+    'wan2.6-image',
+    'wan2.6-t2v',
+    'qwen-image-edit',
+    'qwen-image',
+    'wan2.2-t2v-plus',
+    'qwen-image-2.0',
+    'wan2.7-t2v',
+    'z-image-turbo',
+    'qwen-image-max-2025-12-30',
+    'wan2.7-r2v',
+    'wan2.2-animate-move',
+    'qwen-image-edit-max-2026-01-16',
+    'wan2.6-i2v',
+    'wan2.5-t2v-preview',
+    'wan2.1-t2v-plus',
+    'happyhorse-1.0-t2v',
+    'happyhorse-1.0-r2v',
+    'wan2.5-t2i-preview',
+    'wan2.1-i2v-turbo',
+    'wan2.1-t2v-turbo',
+    'wan2.1-t2i-turbo',
+    'happyhorse-1.0-video-edit',
+    'happyhorse-1.1-r2v',
+    'wan2.7-i2v-2026-04-25',
+    'happyhorse-1.1-t2v',
+    'wan2.5-i2v-preview',
+    'wan2.2-t2i-flash',
+    'wan2.2-i2v-plus',
+    'wan2.2-t2i-plus',
+    'wan2.2-i2v-flash',
+    'qwen-image-2.0-2026-03-03',
+    'qwen-image-edit-max',
+    'qwen-image-max',
+    'qwen-image-2.0-pro-2026-03-03',
+    'wan2.5-i2i-preview',
+    'qwen-image-plus',
+    'qwen-image-2.0-pro',
+    'qwen-image-plus-2026-01-09',
+    'wan2.1-i2v-plus',
+    'wan2.7-image-pro',
+    'wan2.6-r2v',
+    'wan2.1-t2i-plus',
+    'wan2.2-animate-mix',
+    'wan2.6-t2i',
+    'qwen-image-2.0-pro-2026-04-22',
+    'wan2.6-i2v-flash',
+    'wan2.7-t2v-2026-04-25',
+    'qwen-image-edit-plus-2025-12-15',
+    'wan2.6-r2v-flash',
+    'happyhorse-1.0-i2v',
+    'wan2.7-image',
+  ],
+
+  multimodal: [
+    'qwen3-omni-flash-realtime-2025-09-15',
+    'qwen3-omni-flash-realtime',
+    'qwen-omni-turbo-realtime-2025-05-08',
+    'qwen3.5-omni-flash-realtime-2026-03-15',
+    'qwen-omni-turbo-realtime',
+    'qwen3.5-omni-plus-realtime',
+    'qwen-omni-turbo-2025-03-26',
+    'qwen3.5-omni-flash-realtime',
+    'qwen3.5-omni-plus-realtime-2026-03-15',
+  ],
+
+  audio: [
+    'qwen3-asr-flash-2025-09-08',
+    'qwen3-omni-30b-a3b-captioner',
+    'qwen3-tts-vd-2026-01-26',
+    'qwen3-tts-vc-realtime-2026-01-15',
+    'cosyvoice-v3-flash',
+    'qwen3-tts-flash-realtime',
+    'fun-asr-2025-08-25',
+    'fun-asr-mtl',
+    'fun-asr-realtime-2025-11-07',
+    'qwen3-tts-flash-2025-09-18',
+    'qwen3-tts-flash',
+    'qwen3-tts-flash-realtime-2025-09-18',
+    'qwen3-asr-flash-realtime-2026-02-10',
+    'qwen3-livetranslate-flash-realtime-2025-09-22',
+    'qwen3-tts-vc-2026-01-22',
+    'qwen3-tts-instruct-flash-2026-01-26',
+    'fun-asr-2025-11-07',
+    'qwen3-tts-flash-2025-11-27',
+    'qwen3-asr-flash-realtime-2025-10-27',
+    'qwen3-asr-flash-realtime',
+    'qwen3-tts-vd-realtime-2025-12-16',
+    'cosyvoice-v3-plus',
+    'qwen3-tts-instruct-flash-realtime-2026-01-22',
+    'qwen3-asr-flash-2026-02-10',
+    'qwen3-tts-instruct-flash',
+    'qwen3-tts-instruct-flash-realtime',
+    'fun-asr-mtl-2025-08-25',
+    'fun-asr-realtime',
+    'qwen3-tts-vd-realtime-2026-01-15',
+    'qwen3-asr-flash-filetrans',
+    'qwen3-asr-flash-filetrans-2025-11-17',
+    'qwen3-livetranslate-flash-realtime',
+    'qwen3-tts-flash-realtime-2025-11-27',
+    'qwen3.5-livetranslate-flash-realtime-2026-05-19',
+    'fun-asr',
+    'qwen3.5-livetranslate-flash-realtime',
+    'qwen3-asr-flash',
+    'fun-asr-flash-2026-06-15',
+    'qwen-voice-design',
+    'fun-music-v1',
+  ],
+
+  embedding: [
+    'tongyi-embedding-vision-flash',
+    'qwen3-rerank',
+    'tongyi-embedding-vision-plus',
+  ],
+};
+
 // ── Find and load image ──────────────────────────────────────────────────
 let _cachedImageDataUrl = null;
 let _cachedImagePath = null;
@@ -51,7 +185,6 @@ function getTestImage() {
   }
   if (_imageLoadError) throw _imageLoadError;
 
-  // Try local file first
   const localPath = findLocalImage();
   if (localPath) {
     try {
@@ -66,7 +199,6 @@ function getTestImage() {
     }
   }
 
-  // No local image found - use public URL
   console.log(`   ℹ️  No local image found. Using public URL: ${PUBLIC_IMAGE_URL}`);
   _cachedImagePath = PUBLIC_IMAGE_URL;
   _cachedImageDataUrl = PUBLIC_IMAGE_URL;
@@ -88,7 +220,6 @@ async function fetchImageAsDataUrl(imageUrl) {
 
 async function getTestImageDataUrl() {
   const img = getTestImage();
-  // If it's a URL (not a data URL already), fetch it
   if (img.dataUrl.startsWith('http')) {
     return await fetchImageAsDataUrl(img.dataUrl);
   }
@@ -100,19 +231,7 @@ function getTestImageUrl() {
   return img.path;
 }
 
-// Check if image exists and log status
 const imagePath = findLocalImage();
-if (imagePath) {
-  console.log(`📸 Test image found: ${imagePath}`);
-} else {
-  console.log(`📸 No local image found. Will use public URL: ${PUBLIC_IMAGE_URL}`);
-}
-
-// ── Rest of the test functions (same as v3) ──────────────────────────────
-// ... [keep all test functions from v3 - testLLMModel, testQwenImageModel, 
-//     testWan26Model, testWan25ModelAsync, testVisionModel, testVideoModel,
-//     testMultimodalModel, testAudioModel, testEmbeddingModel, 
-//     testNativeEmbeddingOrRerank, testNativeDashScopeChat]
 
 // ── Helper Functions ──────────────────────────────────────────────────────
 
@@ -532,6 +651,58 @@ async function testVideoModel(modelId) {
       }
     };
   }
+  // HappyHorse 1.0 T2V
+  else if (modelId === 'happyhorse-1.0-t2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A miniature city built from cardboard and bottle caps comes to life at night."
+      },
+      parameters: {
+        resolution: "720P",
+        ratio: "16:9",
+        duration: 5
+      }
+    };
+  }
+  // HappyHorse 1.0 I2V
+  else if (modelId === 'happyhorse-1.0-i2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // HappyHorse 1.0 R2V
+  else if (modelId === 'happyhorse-1.0-r2v' || modelId === 'happyhorse-1.1-r2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
   // Wan2.7 I2V with first_frame + driving_audio
   else if (modelId === 'wan2.7-i2v-2026-04-25' || modelId === 'wan2.7-i2v') {
     payload = {
@@ -557,7 +728,90 @@ async function testVideoModel(modelId) {
       }
     };
   }
-  // Other video models - generic
+  // Wan2.7 T2V
+  else if (modelId === 'wan2.7-t2v' || modelId === 'wan2.7-t2v-2026-04-25') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5,
+        prompt_extend: true,
+        watermark: false
+      }
+    };
+  }
+  // Wan2.6 T2V
+  else if (modelId === 'wan2.6-t2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5,
+        prompt_extend: true,
+        watermark: false
+      }
+    };
+  }
+  // Wan2.6 I2V
+  else if (modelId === 'wan2.6-i2v' || modelId === 'wan2.6-i2v-flash') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.5 T2V
+  else if (modelId === 'wan2.5-t2v-preview') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5,
+        prompt_extend: true,
+        watermark: false
+      }
+    };
+  }
+  // Wan2.5 I2V
+  else if (modelId === 'wan2.5-i2v-preview') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.1/2.2 models - generic
   else {
     payload = {
       model: modelId,
@@ -983,10 +1237,12 @@ async function runTests() {
 
 // ── Run Tests ────────────────────────────────────────────────────────────
 
+const totalModels = Object.values(FAILED_MODELS).reduce((acc, arr) => acc + arr.length, 0);
+
 console.log('\n🔍 Retesting Previously Failed Models (v4)\n');
 console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
 console.log(`   Workspace: ${WORKSPACE_ID}`);
-console.log(`   Models to retest: ${Object.values(FAILED_MODELS).reduce((acc, arr) => acc + arr.length, 0)}`);
+console.log(`   Models to retest: ${totalModels}`);
 console.log('\n');
 
 runTests().catch(console.error);
