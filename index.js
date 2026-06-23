@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { getAllModels, getModelById, getBaseUrl, getWorkspaceId, CATEGORY_META } from "./models.js";
+import { getAllModels, getModelById, getBaseUrl, getWorkspaceId } from "./models.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fetch from "node-fetch";
@@ -217,24 +217,54 @@ app.post("/v1/chat/completions", async (req, res) => {
 
     const data = await upstreamRes.json();
     
-    // Handle non-200 responses
+    // ── FIX: Handle non-200 responses ──
     if (!upstreamRes.ok) {
       recordError(model);
       console.error(`❌ upstream ${upstreamRes.status}:`, data);
       return res.status(upstreamRes.status).json(data);
     }
 
-    // FIX: Handle empty response content
+    // ── FIX: Handle empty response content ──
     if (data.choices && data.choices.length > 0) {
       const choice = data.choices[0];
       const message = choice.message || {};
       
-      // If content is null or undefined, provide a fallback
-      if (message.content === null || message.content === undefined) {
+      // If content is null, undefined, or empty string, provide a fallback
+      if (message.content === null || message.content === undefined || message.content === '') {
         message.content = "(Model returned empty response)";
         choice.message = message;
         data.choices[0] = choice;
       }
+    } else if (data.choices && data.choices.length === 0) {
+      // If choices array is empty, add a fallback
+      data.choices = [{
+        message: {
+          role: 'assistant',
+          content: '(Model returned empty response - no choices)'
+        },
+        finish_reason: 'stop',
+        index: 0
+      }];
+    } else if (data.finish_reason && data.text) {
+      // Handle non-standard response format (e.g., qwen-plus-2025-07-14)
+      data.choices = [{
+        message: {
+          role: 'assistant',
+          content: data.text || '(Model returned empty response)'
+        },
+        finish_reason: data.finish_reason || 'stop',
+        index: 0
+      }];
+    } else {
+      // Generic fallback for any other unexpected response
+      data.choices = [{
+        message: {
+          role: 'assistant',
+          content: '(Model returned response in unexpected format)'
+        },
+        finish_reason: 'stop',
+        index: 0
+      }];
     }
 
     const usage = data.usage || {};
@@ -261,6 +291,38 @@ app.post("/v1/embeddings", async (req, res) => {
     return res.status(404).json({ 
       error: `Model '${model}' not found in Singapore region` 
     });
+  }
+
+  // Handle qwen3-rerank separately (native endpoint)
+  if (model === 'qwen3-rerank') {
+    const url = `${BASE_URL}/api/v1/services/rerank/text-rerank/text-rerank`;
+    const payload = {
+      model: model,
+      input: {
+        query: typeof input === 'string' ? input : input.query || '',
+        documents: typeof input === 'string' ? [] : input.documents || [],
+      },
+      parameters: { return_documents: false, top_n: 10 },
+    };
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: aliHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        recordError(model);
+        return res.status(response.status).json(data);
+      }
+      updateUsage(model, 0, 0);
+      return res.json(data);
+    } catch (err) {
+      recordError(model);
+      console.error("❌ rerank error:", err.message);
+      return res.status(502).json({ error: "Bad gateway", detail: err.message });
+    }
   }
 
   const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
@@ -295,8 +357,8 @@ app.post("/v1/embeddings", async (req, res) => {
 app.post("/v1/images/generations", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const { model = "wan2.5-t2i-preview", prompt, n = 1, size } = req.body;
-  if (!prompt) return res.status(400).json({ error: "prompt is required" });
+  const { model, prompt, n = 1, size, image, ...options } = req.body;
+  if (!prompt && !image) return res.status(400).json({ error: "prompt or image is required" });
 
   const modelInfo = getModelById(model);
   if (!modelInfo) {
@@ -305,60 +367,17 @@ app.post("/v1/images/generations", async (req, res) => {
     });
   }
 
-  // Determine the correct endpoint and payload based on model type
-  const isQwenImage = model.startsWith('qwen-image');
-  const isWan26 = model === 'wan2.6-t2i';
-  const isWan25 = model.includes('wan2.5') || model.includes('wan2.2') || model.includes('wan2.1');
+  // Determine if it's an image edit model
+  const isEditModel = model.includes('image-edit');
+  
+  // Determine the correct endpoint and payload
+  const isAsyncT2I = ['wan2.5-t2i-preview', 'wan2.1-t2i-turbo', 'wan2.2-t2i-flash', 
+                       'wan2.2-t2i-plus', 'wan2.1-t2i-plus'].includes(model);
 
   let url, payload;
 
-  if (isQwenImage || isWan26) {
-    // Synchronous endpoint for Qwen-Image and Wan2.6
-    url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
-    
-    // Determine size based on model
-    let imageSize = size || '1024*1024';
-    if (model === 'qwen-image' || model === 'qwen-image-plus' || model === 'qwen-image-plus-2026-01-09') {
-      imageSize = size || '1664*928';
-    }
-    if (model.includes('qwen-image-max')) {
-      imageSize = size || '1664*928';
-    }
-    if (model.includes('qwen-image-2.0')) {
-      imageSize = size || '2048*2048';
-    }
-
-    payload = {
-      model,
-      input: {
-        messages: [
-          {
-            role: 'user',
-            content: [{ text: prompt }]
-          }
-        ]
-      },
-      parameters: {
-        negative_prompt: 'Low resolution, low quality, distorted, blurry',
-        prompt_extend: true,
-        watermark: false,
-        size: imageSize,
-        n: parseInt(n) || 1,
-      }
-    };
-
-    // Wan2.6 uses different parameter names
-    if (isWan26) {
-      payload.parameters = {
-        prompt_extend: true,
-        watermark: false,
-        n: parseInt(n) || 1,
-        size: imageSize,
-      };
-    }
-
-  } else if (isWan25) {
-    // Asynchronous endpoint for Wan2.5 and earlier
+  if (isAsyncT2I) {
+    // Async endpoint for older Wan T2I models
     url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
     payload = {
       model,
@@ -371,14 +390,65 @@ app.post("/v1/images/generations", async (req, res) => {
       }
     };
   } else {
-    return res.status(400).json({ error: `Unsupported vision model: ${model}` });
+    // Sync endpoint for Qwen-Image and Wan2.6
+    url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
+    
+    let content;
+    if (isEditModel && image) {
+      // Image edit model with input image
+      content = [
+        { image: image },
+        { text: prompt || 'Enhance this image' }
+      ];
+    } else if (isEditModel && !image) {
+      return res.status(400).json({ error: "image is required for image-edit models" });
+    } else {
+      content = [{ text: prompt }];
+    }
+
+    // Determine size based on model
+    let imageSize = size || '1024*1024';
+    if (model === 'qwen-image' || model === 'qwen-image-plus' || model === 'qwen-image-plus-2026-01-09') {
+      imageSize = size || '1328*1328';
+    }
+    if (model.includes('qwen-image-max')) {
+      imageSize = size || '1664*928';
+    }
+    if (model.includes('qwen-image-2.0')) {
+      imageSize = size || '2048*2048';
+    }
+    if (model === 'wan2.6-t2i' || model === 'wan2.7-image-pro' || model === 'wan2.7-image') {
+      imageSize = size || '1280*1280';
+    }
+
+    payload = {
+      model,
+      input: { messages: [{ role: 'user', content }] },
+      parameters: {
+        negative_prompt: 'Low resolution, low quality, distorted, blurry',
+        prompt_extend: true,
+        watermark: false,
+        size: imageSize,
+        n: parseInt(n) || 1,
+      }
+    };
+
+    // Wan2.6 uses different parameter names
+    if (model === 'wan2.6-t2i' || model === 'wan2.7-image-pro' || model === 'wan2.7-image') {
+      payload.parameters = {
+        prompt_extend: true,
+        watermark: false,
+        n: parseInt(n) || 1,
+        size: imageSize,
+      };
+    }
   }
 
   console.log(`➜ image gen  model=${model}  url=${url}`);
 
   try {
     const headers = aliHeaders({ 'Content-Type': 'application/json' });
-    if (isWan25) {
+    if (isAsyncT2I) {
       headers['X-DashScope-Async'] = 'enable';
     }
 
@@ -396,9 +466,8 @@ app.post("/v1/images/generations", async (req, res) => {
       return res.status(response.status).json(data);
     }
 
-    // Handle async response (Wan2.5)
+    // Handle async response
     if (data.output && data.output.task_id) {
-      // Return task_id for async polling
       return res.json({ 
         task_id: data.output.task_id, 
         status: 'PENDING',
@@ -406,7 +475,7 @@ app.post("/v1/images/generations", async (req, res) => {
       });
     }
 
-    // Handle sync response (Qwen-Image, Wan2.6)
+    // Handle sync response
     if (data.output && data.output.choices) {
       const images = data.output.choices.map((choice) => ({
         url: choice.message?.content?.[0]?.image || null,
@@ -471,13 +540,14 @@ app.use((req, res) => {
 
 // ── Start ────────────────────────────────────────────────────────────────────
 app.listen(PORT, "0.0.0.0", () => {
+  const totalModels = getAllModels().length;
   console.log(`\n🚀  Sanjay AI Hub — Alibaba Cloud Model Studio Proxy`);
   console.log(`   Port        : ${PORT}`);
   console.log(`   Region      : Singapore`);
   console.log(`   Workspace   : ${WORKSPACE_ID}`);
   console.log(`   Base URL    : ${BASE_URL}`);
   console.log(`   API key     : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
-  console.log(`\n   Models loaded: ${getAllModels().length}`);
+  console.log(`\n   Models loaded: ${totalModels}`);
   console.log(`   Categories:`);
   const categories = {};
   for (const m of getAllModels()) {
@@ -495,7 +565,7 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`   POST /v1/embeddings`);
   console.log(`   POST /v1/images/generations`);
   console.log(`   GET  /v1/images/task/:taskId`);
-  console.log(`\n   ${getAllModels().length} verified working models loaded\n`);
+  console.log(`\n   ${totalModels} verified working models loaded\n`);
 });
 
 process.on("uncaughtException",    (err) => console.error("Uncaught Exception:", err));
