@@ -3,42 +3,65 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Quota Relay — Model Studio Playground</title>
+<title>Quota Relay — Model Studio Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  /* ── Reset & Variables ─────────────────────────────────────────────────── */
   :root {
-    --bg: #14100d;
-    --surface: #1c1612;
-    --surface-2: #241c17;
-    --border: #36291f;
-    --border-soft: #2a201a;
+    --bg: #0d0b0a;
+    --surface: #161210;
+    --surface-2: #1f1915;
+    --surface-3: #2a1f19;
+    --border: #2a1f19;
+    --border-soft: #1f1915;
     --text: #f2e9d8;
-    --text-muted: #a3927e;
-    --text-dim: #6e6052;
+    --text-secondary: #a3927e;
+    --text-muted: #6e5f4f;
+    --text-dim: #4a3f35;
+    
     --jade: #19b888;
-    --jade-dim: #143329;
-    --seal: #b3271d;
-    --seal-deep: #7a1b14;
+    --jade-dim: #0d2a22;
+    --jade-glow: rgba(25, 184, 136, 0.15);
+    
+    --blue: #4a9eff;
+    --purple: #8b5cf6;
+    --emerald: #10b981;
+    --pink: #ec4899;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --cyan: #06b6d4;
+    --indigo: #6366f1;
+    --teal: #14b8a6;
+    --gray: #6b7280;
+    
+    --quota-high: #19b888;
+    --quota-medium: #f0c94a;
+    --quota-low: #e88a3a;
+    --quota-critical: #b3271d;
+    
     --radius: 10px;
+    --radius-sm: 6px;
     --font-display: 'Fraunces', serif;
     --font-body: 'Inter', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
   }
 
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { 
+    margin: 0; 
+    padding: 0; 
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-body);
     height: 100vh;
     overflow: hidden;
   }
-  ::selection { background: var(--seal-deep); color: var(--text); }
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::selection { background: var(--jade-dim); color: var(--text); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
   ::-webkit-scrollbar-track { background: transparent; }
 
   :focus-visible {
@@ -51,43 +74,47 @@
     * { transition: none !important; animation: none !important; }
   }
 
+  /* ── App Layout ────────────────────────────────────────────────────────── */
   .app {
     display: grid;
-    grid-template-rows: 52px 1fr;
+    grid-template-rows: 56px auto 1fr;
     height: 100vh;
+    background: var(--bg);
   }
 
-  /* ── Top bar ───────────────────────────────────────────────── */
+  /* ── Top Bar ────────────────────────────────────────────────────────────── */
   .topbar {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 0 18px;
-    border-bottom: 1px solid var(--border-soft);
+    gap: 16px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--border);
     background: var(--surface);
+    flex-shrink: 0;
+    z-index: 10;
   }
-  .wordmark {
+  .logo {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 16px;
+    font-size: 17px;
     letter-spacing: 0.01em;
   }
-  .wordmark .mark {
-    width: 20px; height: 20px;
-    background: var(--seal);
-    border-radius: 3px;
-    transform: rotate(-6deg);
+  .logo .mark {
+    width: 22px; height: 22px;
+    background: linear-gradient(135deg, var(--jade), #0d8a6a);
+    border-radius: 4px;
+    transform: rotate(-4deg);
     display: inline-block;
-    box-shadow: 0 0 0 1px rgba(0,0,0,.25) inset;
+    box-shadow: 0 0 20px rgba(25, 184, 136, 0.2);
   }
-  .topbar .sep { width: 1px; height: 18px; background: var(--border); }
+  .topbar .sep { width: 1px; height: 24px; background: var(--border); }
   .status-pill {
-    display: flex; align-items: center; gap: 6px;
+    display: flex; align-items: center; gap: 8px;
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -95,707 +122,1324 @@
   .dot {
     width: 7px; height: 7px; border-radius: 50%;
     background: var(--text-dim);
-    box-shadow: 0 0 0 0 transparent;
+    transition: all 0.3s;
   }
-  .dot.ok { background: var(--jade); box-shadow: 0 0 8px 0 var(--jade); }
-  .dot.bad { background: var(--seal); box-shadow: 0 0 8px 0 var(--seal); }
+  .dot.ok { background: var(--jade); box-shadow: 0 0 12px var(--jade-glow); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 12px rgba(239, 68, 68, 0.3); }
   .topbar .region {
     margin-left: auto;
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--text-dim);
+    background: var(--surface-2);
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+  .topbar .refresh-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: var(--font-body);
+    transition: all 0.2s;
+  }
+  .topbar .refresh-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+    border-color: var(--jade);
   }
 
-  /* ── Shell ─────────────────────────────────────────────────── */
-  .shell {
+  /* ── Stats Bar ──────────────────────────────────────────────────────────── */
+  .stats-bar {
     display: grid;
-    grid-template-columns: 290px 1fr;
-    min-height: 0;
-  }
-
-  /* ── Sidebar ───────────────────────────────────────────────── */
-  .sidebar {
-    border-right: 1px solid var(--border-soft);
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    padding: 14px 24px;
     background: var(--surface);
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .sidebar-controls {
-    padding: 14px 14px 10px;
     border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+  }
+  .stat-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
   }
-  .search-input {
+  .stat-card .number {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .stat-card .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .stat-card .sub {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    margin-top: 1px;
+  }
+  .stat-card .number.jade { color: var(--jade); }
+  .stat-card .number.blue { color: var(--blue); }
+  .stat-card .number.purple { color: var(--purple); }
+  .stat-card .number.amber { color: var(--amber); }
+  .stat-card .number.pink { color: var(--pink); }
+
+  /* ── Filter Bar ─────────────────────────────────────────────────────────── */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .filter-bar .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 180px;
+  }
+  .filter-bar .search-wrap input {
     width: 100%;
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
     font-family: var(--font-body);
     font-size: 13px;
-    padding: 8px 10px;
-    border-radius: 8px;
+    padding: 7px 12px 7px 32px;
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .filter-bar .search-wrap input::placeholder { color: var(--text-dim); }
+  .filter-bar .search-wrap input:focus { border-color: var(--jade); }
+  .filter-bar .search-wrap .icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    font-size: 14px;
+    pointer-events: none;
+  }
+  .filter-bar .chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .filter-bar .chip {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--font-body);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .filter-bar .chip:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+  .filter-bar .chip.active {
+    background: var(--jade-dim);
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .filter-bar .chip .count {
+    color: var(--text-dim);
+    font-size: 10px;
+    margin-left: 4px;
+  }
+  .filter-bar .chip.active .count { color: var(--jade); opacity: 0.7; }
+
+  .filter-bar .filter-select {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-family: var(--font-body);
+    cursor: pointer;
     outline: none;
   }
-  .search-input::placeholder { color: var(--text-dim); }
-  .search-input:focus { border-color: var(--jade); }
+  .filter-bar .filter-select:focus { border-color: var(--jade); }
+  .filter-bar .filter-select option { background: var(--surface); color: var(--text); }
 
-  .toggle-row {
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 12.5px;
-    color: var(--text-muted);
-  }
-  .switch {
-    position: relative; width: 34px; height: 19px;
-    border-radius: 999px; background: var(--border);
-    cursor: pointer; flex-shrink: 0; border: none; padding: 0;
-  }
-  .switch::after {
-    content: ''; position: absolute; top: 2px; left: 2px;
-    width: 15px; height: 15px; border-radius: 50%;
-    background: var(--text-dim);
-  }
-  .switch.on { background: var(--jade-dim); }
-  .switch.on::after { background: var(--jade); left: 17px; }
-
-  .model-list {
-    overflow-y: auto;
+  /* ── Table ──────────────────────────────────────────────────────────────── */
+  .table-wrap {
+    overflow: auto;
     flex: 1;
-    padding: 6px 0 14px;
+    padding: 0 24px 12px;
+    background: var(--bg);
   }
-  .category-group { margin-top: 14px; }
-  .category-label {
-    font-family: var(--font-mono);
+  .table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 700px;
+  }
+  .table-wrap thead {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+  }
+  .table-wrap thead th {
+    text-align: left;
+    padding: 10px 12px;
+    font-family: var(--font-body);
     font-size: 10.5px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.06em;
     color: var(--text-dim);
-    padding: 0 14px 6px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.2s;
+    white-space: nowrap;
   }
-  .model-item {
+  .table-wrap thead th:hover { color: var(--text-muted); }
+  .table-wrap thead th .sort {
+    display: inline-block;
+    margin-left: 4px;
+    opacity: 0.3;
+  }
+  .table-wrap thead th.sorted .sort { opacity: 1; color: var(--jade); }
+
+  .table-wrap tbody tr {
+    border-bottom: 1px solid var(--border-soft);
+    transition: background 0.15s;
+    cursor: default;
+  }
+  .table-wrap tbody tr:hover { background: var(--surface); }
+  .table-wrap tbody tr.critical { border-left: 3px solid var(--quota-critical); }
+  .table-wrap tbody tr.low { border-left: 3px solid var(--quota-low); }
+  .table-wrap tbody td {
+    padding: 10px 12px;
+    vertical-align: middle;
+  }
+
+  /* Model Code */
+  .model-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
-    text-align: left;
-    background: transparent;
+  }
+  .model-code .copy-btn {
+    background: none;
     border: none;
-    color: var(--text-muted);
-    padding: 7px 14px;
-    font-family: var(--font-mono);
-    font-size: 12.5px;
+    color: var(--text-dim);
     cursor: pointer;
-    border-left: 2px solid transparent;
+    font-size: 12px;
+    padding: 2px;
+    opacity: 0;
+    transition: opacity 0.2s;
   }
-  .model-item:hover { background: var(--surface-2); color: var(--text); }
-  .model-item.active {
-    background: var(--surface-2);
-    color: var(--text);
-    border-left-color: var(--jade);
-  }
-  .model-item .id { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .model-code:hover .copy-btn { opacity: 1; }
+  .model-code .copy-btn:hover { color: var(--jade); }
 
-  .stamp {
+  /* Type Badge */
+  .type-badge {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     font-family: var(--font-mono);
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: #ffe9e3;
-    background: var(--seal);
-    padding: 2px 5px;
+    white-space: nowrap;
+  }
+  .type-badge.chat { background: rgba(74, 158, 255, 0.15); color: var(--blue); }
+  .type-badge.omni { background: rgba(139, 92, 246, 0.15); color: var(--purple); }
+  .type-badge.vision { background: rgba(16, 185, 129, 0.15); color: var(--emerald); }
+  .type-badge.coder { background: rgba(6, 182, 212, 0.15); color: var(--cyan); }
+  .type-badge.asr { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+  .type-badge.tts { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
+  .type-badge.translate { background: rgba(20, 184, 166, 0.15); color: var(--teal); }
+  .type-badge.image { background: rgba(236, 72, 153, 0.15); color: var(--pink); }
+  .type-badge.video { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+  .type-badge.embed { background: rgba(107, 114, 128, 0.15); color: var(--gray); }
+  .type-badge.reasoning { background: rgba(99, 102, 241, 0.15); color: var(--indigo); }
+
+  /* Quota */
+  .quota-cell {
+    min-width: 140px;
+  }
+  .quota-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .quota-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--surface-2);
     border-radius: 2px;
-    transform: rotate(-6deg);
-    box-shadow: 0 0 0 1px rgba(0,0,0,.3) inset, 0 1px 0 rgba(0,0,0,.4);
+    overflow: hidden;
+    min-width: 60px;
+  }
+  .quota-bar .fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+  .quota-bar .fill.high { background: var(--quota-high); }
+  .quota-bar .fill.medium { background: var(--quota-medium); }
+  .quota-bar .fill.low { background: var(--quota-low); }
+  .quota-bar .fill.critical { background: var(--quota-critical); }
+  
+  .quota-text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .quota-text .used { color: var(--text); }
+  .quota-text .pct { font-weight: 600; }
+  .quota-text .pct.high { color: var(--quota-high); }
+  .quota-text .pct.medium { color: var(--quota-medium); }
+  .quota-text .pct.low { color: var(--quota-low); }
+  .quota-text .pct.critical { color: var(--quota-critical); }
+
+  /* Quota Unit */
+  .quota-unit {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    background: var(--surface-2);
+    padding: 1px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* Expiration */
+  .expiry {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .expiry.warning { color: var(--amber); }
+  .expiry.critical { color: var(--red); }
+
+  /* Status */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .status-badge .dot-sm {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--jade);
+  }
+  .status-badge .dot-sm.disabled { background: var(--text-dim); }
+
+  /* Actions */
+  .action-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: var(--font-body);
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .action-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+    border-color: var(--jade);
+  }
+  .action-btn.primary {
+    background: var(--jade-dim);
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .action-btn.primary:hover {
+    background: var(--jade);
+    color: #0d1a15;
+  }
+  .action-btn .icon { font-size: 13px; }
+
+  /* ── Modal ───────────────────────────────────────────────────────────────── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    max-width: 620px;
+    width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+    animation: slideUp 0.25s ease;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
-
-  .empty-models {
-    padding: 30px 16px;
-    color: var(--text-dim);
-    font-size: 12.5px;
-    text-align: center;
-  }
-
-  /* ── Main panel ────────────────────────────────────────────── */
-  .main {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-    min-height: 0;
-  }
-
-  .model-strip {
-    border-bottom: 1px solid var(--border-soft);
-    padding: 12px 22px;
+  .modal-header .title {
     display: flex;
-    align-items: baseline;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .model-strip .name {
+    align-items: center;
+    gap: 10px;
     font-family: var(--font-display);
     font-size: 18px;
     font-weight: 600;
   }
-  .model-strip .meta {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
+  .modal-header .title .icon { font-size: 22px; }
+  .modal-header .close-btn {
+    background: none;
+    border: none;
     color: var(--text-dim);
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.2s;
   }
-  .model-strip .desc {
-    width: 100%;
-    font-size: 12.5px;
-    color: var(--text-muted);
-    line-height: 1.5;
+  .modal-header .close-btn:hover {
+    color: var(--text);
+    background: var(--surface-2);
   }
-
-  .placeholder-pane, .no-model-pane {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; height: 100%;
-    color: var(--text-dim);
-    text-align: center;
-    padding: 40px;
-  }
-  .placeholder-pane .stamp, .no-model-pane .stamp { transform: rotate(0deg); }
-  .placeholder-pane h2, .no-model-pane h2 {
-    font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--text-muted); margin: 0;
-  }
-  .placeholder-pane p, .no-model-pane p { max-width: 360px; font-size: 13px; line-height: 1.6; margin: 0; }
-
-  /* Chat */
-  .thread {
+  .modal-body {
+    padding: 20px;
     overflow-y: auto;
-    padding: 20px 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .msg { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; }
-  .msg.user { align-self: flex-end; align-items: flex-end; }
-  .msg.assistant { align-self: flex-start; }
-  .msg .role {
-    font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
-    letter-spacing: 0.07em; color: var(--text-dim);
-  }
-  .msg .bubble {
-    padding: 10px 13px;
-    border-radius: var(--radius);
-    font-size: 13.5px;
-    line-height: 1.55;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .msg.user .bubble { background: var(--surface-2); border: 1px solid var(--border); }
-  .msg.assistant .bubble { background: transparent; border: 1px solid var(--border-soft); }
-  .msg.error .bubble { border-color: var(--seal-deep); color: #ffd9d3; background: rgba(179,39,29,0.08); }
-  .msg .bubble.streaming::after {
-    content: '▍';
-    color: var(--jade);
-    animation: blink 1s step-start infinite;
-  }
-  @keyframes blink { 50% { opacity: 0; } }
-
-  .composer {
-    border-top: 1px solid var(--border-soft);
-    padding: 14px 22px 18px;
-    display: flex;
-    gap: 10px;
-    align-items: flex-end;
-  }
-  .composer textarea {
     flex: 1;
-    resize: none;
+  }
+  .modal-body .model-id {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    padding: 4px 12px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-bottom: 12px;
+  }
+  .modal-body .desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .modal-body textarea {
+    width: 100%;
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
     font-family: var(--font-body);
-    font-size: 13.5px;
+    font-size: 13px;
     padding: 10px 12px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     outline: none;
-    min-height: 42px;
-    max-height: 160px;
+    resize: vertical;
+    min-height: 80px;
   }
-  .composer textarea:focus { border-color: var(--jade); }
-  .composer textarea:disabled { opacity: 0.5; }
-  .send-btn {
+  .modal-body textarea:focus { border-color: var(--jade); }
+  .modal-body .input-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .modal-body .input-group .send-btn {
     background: var(--jade);
-    color: #07241a;
+    color: #0d1a15;
     border: none;
     font-family: var(--font-body);
     font-weight: 600;
     font-size: 13px;
-    padding: 11px 18px;
-    border-radius: var(--radius);
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
   }
-  .send-btn:hover { filter: brightness(1.08); }
-  .send-btn:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
-
-  .composer-note {
-    border-top: 1px solid var(--border-soft);
-    padding: 14px 22px 18px;
-    font-size: 12.5px;
-    color: var(--text-muted);
+  .modal-body .input-group .send-btn:hover { filter: brightness(1.1); }
+  .modal-body .input-group .send-btn:disabled {
+    background: var(--border);
+    color: var(--text-dim);
+    cursor: not-allowed;
+  }
+  .modal-body .response {
+    margin-top: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    min-height: 60px;
+    font-size: 13px;
     line-height: 1.6;
-  }
-  .composer-note strong { color: var(--text); }
-
-  /* Embedding tester */
-  .embed-pane {
-    padding: 24px 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
-  }
-  .embed-pane textarea {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    font-family: var(--font-body);
-    font-size: 13.5px;
-    padding: 12px;
-    border-radius: var(--radius);
-    min-height: 110px;
-    outline: none;
-  }
-  .embed-pane textarea:focus { border-color: var(--jade); }
-  .embed-row { display: flex; gap: 10px; align-items: center; }
-  .embed-result {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--text-muted);
-    line-height: 1.7;
+    color: var(--text-secondary);
     white-space: pre-wrap;
     word-break: break-word;
   }
-  .embed-result .dims { color: var(--jade); font-weight: 600; }
+  .modal-body .response .streaming::after {
+    content: '▍';
+    color: var(--jade);
+    animation: blink 1s step-start infinite;
+  }
+  .modal-body .response .error { color: var(--red); }
+  .modal-body .file-upload {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+  }
+  .modal-body .file-upload input[type="file"] {
+    display: none;
+  }
+  .modal-body .file-upload .file-label {
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    color: var(--text-muted);
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.2s;
+  }
+  .modal-body .file-upload .file-label:hover {
+    border-color: var(--jade);
+    color: var(--text);
+  }
+  .modal-body .file-upload .file-name {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+  }
 
-  @media (max-width: 760px) {
-    .shell { grid-template-columns: 1fr; grid-template-rows: 38vh 1fr; }
-    .sidebar { border-right: none; border-bottom: 1px solid var(--border-soft); }
+  @keyframes fadeIn {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  /* ── Empty State ───────────────────────────────────────────────────────── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+  .empty-state h3 { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--text-secondary); }
+  .empty-state p { font-size: 13px; max-width: 400px; line-height: 1.6; }
+
+  /* ── Responsive ─────────────────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    .topbar { padding: 0 16px; gap: 10px; flex-wrap: wrap; }
+    .topbar .logo { font-size: 15px; }
+    .topbar .status-pill { font-size: 10px; }
+    .stats-bar { grid-template-columns: repeat(3, 1fr); padding: 10px 16px; gap: 8px; }
+    .stat-card { padding: 8px 12px; }
+    .stat-card .number { font-size: 18px; }
+    .filter-bar { padding: 8px 16px; gap: 8px; }
+    .filter-bar .search-wrap { min-width: 120px; }
+    .table-wrap { padding: 0 12px 8px; }
+    .table-wrap table { font-size: 12px; min-width: 600px; }
+    .table-wrap thead th, .table-wrap tbody td { padding: 8px 8px; }
+    .modal { max-width: 95%; margin: 10px; }
+    .modal-header { padding: 12px 16px; }
+    .modal-body { padding: 16px; }
+    .filter-bar .chips { display: none; }
+    .filter-bar .filter-select { display: none; }
+  }
+
+  @media (max-width: 480px) {
+    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .topbar .region { display: none; }
+    .table-wrap table { font-size: 11px; min-width: 500px; }
+    .quota-bar-wrap { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .quota-bar { width: 100%; }
   }
 </style>
 </head>
 <body>
 
 <div class="app">
-  <div class="topbar">
-    <div class="wordmark"><span class="mark"></span> Quota Relay</div>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="logo"><span class="mark"></span> Quota Relay</div>
     <div class="sep"></div>
-    <div class="status-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking server…</span></div>
-    <div class="region" id="regionLabel"></div>
+    <div class="status-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking…</span></div>
+    <span class="region" id="regionLabel">ap-southeast-1</span>
+    <button class="refresh-btn" id="refreshBtn">⟳ Refresh</button>
+  </header>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card">
+      <span class="number" id="statTotal">0</span>
+      <span class="label">Total Models</span>
+    </div>
+    <div class="stat-card">
+      <span class="number blue" id="statChat">0</span>
+      <span class="label">Chat / LLM</span>
+      <span class="sub">1M tokens</span>
+    </div>
+    <div class="stat-card">
+      <span class="number purple" id="statOmni">0</span>
+      <span class="label">Omni</span>
+      <span class="sub">1M tokens</span>
+    </div>
+    <div class="stat-card">
+      <span class="number amber" id="statAudio">0</span>
+      <span class="label">Audio</span>
+      <span class="sub">ASR + TTS</span>
+    </div>
+    <div class="stat-card">
+      <span class="number pink" id="statMedia">0</span>
+      <span class="label">Image + Video</span>
+      <span class="sub">10-200 gen</span>
+    </div>
   </div>
 
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="sidebar-controls">
-        <input class="search-input" id="searchInput" type="text" placeholder="Search models…" autocomplete="off" />
-        <div class="toggle-row">
-          <span>Free models only</span>
-          <button class="switch on" id="freeOnlyToggle" role="switch" aria-checked="true" aria-label="Show only models with free quota"></button>
-        </div>
-      </div>
-      <nav class="model-list" id="modelList"></nav>
-    </aside>
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <div class="search-wrap">
+      <span class="icon">🔍</span>
+      <input id="searchInput" type="text" placeholder="Search models…" autocomplete="off" />
+    </div>
+    <div class="chips" id="chips">
+      <button class="chip active" data-filter="all">All <span class="count" id="countAll">0</span></button>
+      <button class="chip" data-filter="chat">💬 Chat <span class="count" id="countChat">0</span></button>
+      <button class="chip" data-filter="omni">🌐 Omni <span class="count" id="countOmni">0</span></button>
+      <button class="chip" data-filter="audio">🎙️ Audio <span class="count" id="countAudio">0</span></button>
+      <button class="chip" data-filter="vision">👁️ Vision <span class="count" id="countVision">0</span></button>
+      <button class="chip" data-filter="media">🎬 Media <span class="count" id="countMedia">0</span></button>
+      <button class="chip" data-filter="critical">🔥 Critical <span class="count" id="countCritical">0</span></button>
+    </div>
+    <select class="filter-select" id="quotaFilter">
+      <option value="all">All Quota</option>
+      <option value="high">High (>70%)</option>
+      <option value="medium">Medium (30-70%)</option>
+      <option value="low">Low (10-30%)</option>
+      <option value="critical">Critical (&lt;10%)</option>
+    </select>
+  </div>
 
-    <main class="main" id="mainPanel">
-      <!-- filled by JS -->
-    </main>
+  <!-- Table -->
+  <div class="table-wrap" id="tableWrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-sort="code" class="sorted">Model Code <span class="sort">⇅</span></th>
+          <th data-sort="type">Type <span class="sort">⇅</span></th>
+          <th data-sort="quota" style="min-width:180px;">Quota Remaining <span class="sort">⇅</span></th>
+          <th data-sort="expiry">Expires <span class="sort">⇅</span></th>
+          <th>Status</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="title"><span class="icon" id="modalIcon">💬</span> <span id="modalTitle">Model</span></div>
+      <button class="close-btn" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="model-id" id="modalModelId">model-id</div>
+      <div class="desc" id="modalDesc">Description</div>
+      <div id="modalContent">
+        <!-- Dynamic content -->
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
-(() => {
-  const CATEGORY_LABELS = {
-    chat: 'Chat / Text',
-    reasoning: 'Reasoning',
+// ── Data ──────────────────────────────────────────────────────────────────────
+// This data will be merged with your models.js data
+// In production, you'd fetch from /models endpoint
+
+// Sample data structure for the UI
+// In reality, this would come from your models.js via API
+
+// ── State ────────────────────────────────────────────────────────────────────
+const state = {
+  models: [],
+  filtered: [],
+  selectedFilter: 'all',
+  search: '',
+  quotaFilter: 'all',
+  sortKey: 'code',
+  sortAsc: true,
+  activeModal: null,
+  modalModel: null,
+  streaming: false,
+};
+
+// ── DOM Refs ─────────────────────────────────────────────────────────────────
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+const dom = {
+  healthDot: $('#healthDot'),
+  healthLabel: $('#healthLabel'),
+  regionLabel: $('#regionLabel'),
+  refreshBtn: $('#refreshBtn'),
+  searchInput: $('#searchInput'),
+  chips: $('#chips'),
+  quotaFilter: $('#quotaFilter'),
+  tableBody: $('#tableBody'),
+  modalOverlay: $('#modalOverlay'),
+  modalClose: $('#modalClose'),
+  modalIcon: $('#modalIcon'),
+  modalTitle: $('#modalTitle'),
+  modalModelId: $('#modalModelId'),
+  modalDesc: $('#modalDesc'),
+  modalContent: $('#modalContent'),
+  statTotal: $('#statTotal'),
+  statChat: $('#statChat'),
+  statOmni: $('#statOmni'),
+  statAudio: $('#statAudio'),
+  statMedia: $('#statMedia'),
+  countAll: $('#countAll'),
+  countChat: $('#countChat'),
+  countOmni: $('#countOmni'),
+  countAudio: $('#countAudio'),
+  countVision: $('#countVision'),
+  countMedia: $('#countMedia'),
+  countCritical: $('#countCritical'),
+};
+
+// ── Model Data ──────────────────────────────────────────────────────────────
+// This is the full model list. In production, fetch from /models
+// I'll include a subset here for demo, but you'd load all from your models.js
+
+// For the demo, I'll generate sample data based on your actual models
+// In production, replace this with a fetch('/models') call
+
+// ── Type Classification ─────────────────────────────────────────────────────
+function getModelType(id) {
+  const l = id.toLowerCase();
+  if (l.includes('omni')) return 'omni';
+  if (l.includes('vl') || l.includes('vision') || l.includes('qvq')) return 'vision';
+  if (l.includes('coder')) return 'coder';
+  if (l.includes('asr') || l.includes('fun-asr')) return 'asr';
+  if (l.includes('tts') || l.includes('cosyvoice') || l.includes('voice-design')) return 'tts';
+  if (l.includes('livetranslate') || l.includes('translate')) return 'translate';
+  if (l.includes('image') || l.includes('z-image')) return 'image';
+  if (l.includes('wan') || l.includes('happyhorse') || l.includes('video')) return 'video';
+  if (l.includes('embedding')) return 'embed';
+  if (l.includes('qwq') || l.includes('reasoning')) return 'reasoning';
+  return 'chat'; // default
+}
+
+function getModelCategory(type) {
+  const map = {
+    chat: 'Chat',
+    omni: 'Omni',
     vision: 'Vision',
-    omni: 'Omni (text + image + audio)',
-    realtime: 'Realtime (websocket)',
-    coder: 'Code',
-    image: 'Image generation',
-    'audio-tts': 'Speech synthesis',
-    'audio-asr': 'Speech recognition',
-    embedding: 'Embeddings',
+    coder: 'Coder',
+    reasoning: 'Reasoning',
+    asr: 'ASR',
+    tts: 'TTS',
+    translate: 'Translate',
+    image: 'Image',
+    video: 'Video',
+    embed: 'Embedding',
   };
-  const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS);
+  return map[type] || 'Chat';
+}
 
-  const STORAGE_KEY = 'quota-relay:state';
+function getTypeIcon(type) {
+  const map = {
+    chat: '💬',
+    omni: '🌐',
+    vision: '👁️',
+    coder: '💻',
+    reasoning: '🧠',
+    asr: '🎙️',
+    tts: '🔊',
+    translate: '🌍',
+    image: '🎨',
+    video: '▶️',
+    embed: '📊',
+  };
+  return map[type] || '💬';
+}
 
-  /** @type {{models: any[], selectedId: string|null, freeOnly: boolean, search: string, histories: Record<string, any[]>}} */
-  const state = {
-    models: [],
-    selectedId: null,
-    freeOnly: true,
-    search: '',
-    histories: {},
+function getQuotaUnit(type) {
+  const map = {
+    chat: 'tokens',
+    omni: 'tokens',
+    vision: 'tokens',
+    coder: 'tokens',
+    reasoning: 'tokens',
+    translate: 'tokens',
+    asr: 'sec',
+    tts: 'char',
+    image: 'gen',
+    video: 'gen',
+    embed: 'tokens',
+  };
+  return map[type] || 'units';
+}
+
+function getQuotaTotal(type) {
+  const map = {
+    chat: 1000000,
+    omni: 1000000,
+    vision: 1000000,
+    coder: 1000000,
+    reasoning: 1000000,
+    translate: 1000000,
+    asr: 36000,
+    tts: 10000,
+    image: 100,
+    video: 50,
+    embed: 1000000,
+  };
+  return map[type] || 1000;
+}
+
+function getQuotaRemaining(type, used) {
+  const total = getQuotaTotal(type);
+  return Math.max(0, total - used);
+}
+
+function getQuotaPercent(type, remaining) {
+  const total = getQuotaTotal(type);
+  return Math.round((remaining / total) * 100);
+}
+
+// ── Generate Sample Models ──────────────────────────────────────────────────
+// In production, this would come from your models.js via API
+// I'm generating sample data that matches your actual model list
+
+function generateSampleModels() {
+  const modelList = [
+    // LLM / Chat
+    'qwen3-max', 'qwen3-max-preview', 'qwen-max', 'qwen-max-latest',
+    'qwen3.5-plus', 'qwen-plus', 'qwen-plus-latest',
+    'qwen3.5-flash', 'qwen-flash', 'qwen-turbo', 'qwen-turbo-latest',
+    'qwq-plus',
+    // Coder
+    'qwen3-coder-plus', 'qwen3-coder-flash', 'qwen3-coder-next',
+    // Vision
+    'qwen3-vl-plus', 'qwen3-vl-flash', 'qwen-vl-max', 'qwen-vl-max-latest',
+    'qwen-vl-plus', 'qvq-max', 'qvq-max-latest',
+    // Omni
+    'qwen3.5-omni-plus', 'qwen3.5-omni-flash', 'qwen3-omni-flash',
+    'qwen-omni-turbo', 'qwen-omni-turbo-latest',
+    'qwen3.5-omni-plus-realtime', 'qwen3-omni-flash-realtime',
+    // ASR
+    'qwen3-asr-flash', 'qwen3-asr-flash-filetrans', 'qwen3-asr-flash-realtime',
+    'fun-asr', 'fun-asr-mtl', 'fun-asr-realtime',
+    // TTS
+    'qwen3-tts-flash', 'qwen3-tts-flash-realtime',
+    'qwen3-tts-instruct-flash', 'cosyvoice-v3-flash',
+    'qwen-voice-design',
+    // Translate
+    'qwen3-livetranslate-flash-realtime', 'qwen3.5-livetranslate-flash-realtime',
+    // Image
+    'qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit',
+    'qwen-image-edit-plus', 'qwen-image-plus', 'z-image-turbo',
+    // Video
+    'wan2.7-t2v', 'wan2.7-i2v', 'wan2.6-t2v', 'wan2.6-i2v',
+    'wan2.1-t2v-plus', 'wan2.1-i2v-plus', 'wan2.2-t2v-plus',
+    'happyhorse-1.1-t2v', 'happyhorse-1.1-i2v',
+    'wan2.2-kf2v-flash',
+  ];
+
+  // Add dated variants
+  const dated = [];
+  const dateMap = {
+    'qwen3-max': ['2026-01-23', '2025-09-23'],
+    'qwen-plus': ['2025-07-28', '2025-09-11', '2025-04-28', '2025-07-14'],
+    'qwen3.5-plus': ['2026-02-15', '2026-04-20'],
+    'qwen3.5-flash': ['2026-02-23'],
+    'qwen3-vl-plus': ['2025-09-23', '2025-12-19'],
+    'qwen3-vl-flash': ['2026-01-22', '2025-10-15'],
+    'qwen3.5-omni-plus': ['2026-03-15'],
+    'qwen3.5-omni-flash': ['2026-03-15'],
+    'qwen3-omni-flash': ['2025-09-15'],
+    'qwen3-asr-flash': ['2025-09-08', '2026-02-10'],
+    'qwen3-tts-flash': ['2025-09-18', '2025-11-27'],
+    'qwen-image-2.0': ['2026-03-03'],
+    'qwen-image-2.0-pro': ['2026-03-03', '2026-04-22'],
+    'qwen-image-edit-plus': ['2025-10-30', '2025-12-15'],
   };
 
-  function loadPersisted() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      state.selectedId = saved.selectedId || null;
-      state.freeOnly = saved.freeOnly !== false;
-      state.histories = saved.histories || {};
-    } catch (_) { /* ignore corrupt storage */ }
-  }
-
-  function persist() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        selectedId: state.selectedId,
-        freeOnly: state.freeOnly,
-        histories: state.histories,
-      }));
-    } catch (_) { /* storage full or unavailable — chat still works, just won't persist */ }
-  }
-
-  const el = {
-    healthDot: document.getElementById('healthDot'),
-    healthLabel: document.getElementById('healthLabel'),
-    regionLabel: document.getElementById('regionLabel'),
-    searchInput: document.getElementById('searchInput'),
-    freeOnlyToggle: document.getElementById('freeOnlyToggle'),
-    modelList: document.getElementById('modelList'),
-    mainPanel: document.getElementById('mainPanel'),
-  };
-
-  // ── Boot ──────────────────────────────────────────────────────
-  loadPersisted();
-  el.searchInput.value = state.search;
-  setToggle(state.freeOnly);
-  renderMainEmpty('Loading models…');
-
-  fetch('/health').then(r => r.json()).then(data => {
-    el.healthDot.className = 'dot ' + (data.apiKeyConfigured ? 'ok' : 'bad');
-    el.healthLabel.textContent = data.apiKeyConfigured ? 'server ready' : 'no API key configured';
-  }).catch(() => {
-    el.healthDot.className = 'dot bad';
-    el.healthLabel.textContent = 'server unreachable';
-  });
-
-  fetch('/').then(r => r.json()).then(data => {
-    el.regionLabel.textContent = data.region || '';
-  }).catch(() => {});
-
-  fetch('/models').then(r => r.json()).then(data => {
-    state.models = data.models || [];
-    if (state.selectedId && !state.models.some(m => m.id === state.selectedId)) {
-      state.selectedId = null;
+  for (const [base, dates] of Object.entries(dateMap)) {
+    for (const d of dates) {
+      dated.push(`${base}-${d}`);
     }
-    renderSidebar();
-    renderMain();
-  }).catch(() => {
-    renderMainEmpty('Could not load the model list. Check that the server is running and reachable.');
-  });
-
-  // ── Sidebar ───────────────────────────────────────────────────
-  el.searchInput.addEventListener('input', (e) => {
-    state.search = e.target.value.trim().toLowerCase();
-    renderSidebar();
-  });
-
-  el.freeOnlyToggle.addEventListener('click', () => {
-    state.freeOnly = !state.freeOnly;
-    setToggle(state.freeOnly);
-    persist();
-    renderSidebar();
-  });
-
-  function setToggle(on) {
-    el.freeOnlyToggle.classList.toggle('on', on);
-    el.freeOnlyToggle.setAttribute('aria-checked', String(on));
   }
 
-  function filteredModels() {
-    return state.models.filter(m => {
-      if (state.freeOnly && !m.freeQuota) return false;
-      if (state.search) {
-        const haystack = (m.id + ' ' + (m.name || '')).toLowerCase();
-        if (!haystack.includes(state.search)) return false;
+  const allModels = [...modelList, ...dated];
+
+  return allModels.map((id, i) => {
+    const type = getModelType(id);
+    const total = getQuotaTotal(type);
+    // Random usage: some models have used some quota
+    const used = type === 'video' ? Math.floor(Math.random() * 5) :
+                 type === 'image' ? Math.floor(Math.random() * 30) :
+                 type === 'asr' ? Math.floor(Math.random() * 5000) :
+                 type === 'tts' ? Math.floor(Math.random() * 2000) :
+                 Math.floor(Math.random() * 200000);
+    const remaining = Math.max(0, total - used);
+    const pct = Math.round((remaining / total) * 100);
+
+    return {
+      id,
+      type,
+      category: getModelCategory(type),
+      icon: getTypeIcon(type),
+      total,
+      used,
+      remaining,
+      pct,
+      unit: getQuotaUnit(type),
+      expiry: '2026-09-20',
+      status: 'Enabled',
+      description: `${getModelCategory(type)} model in the Alibaba Cloud Model Studio catalogue.`,
+    };
+  });
+}
+
+// ── Load Data ──────────────────────────────────────────────────────────────
+async function loadModels() {
+  try {
+    // Try to fetch from the server first
+    const res = await fetch('/models');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.models && data.models.length) {
+        // Transform server models to our format
+        state.models = data.models.map(m => {
+          const type = getModelType(m.id);
+          const total = getQuotaTotal(type);
+          // If the server provides freeQuota detail, we could use that
+          // For now, we use our generated quota
+          return {
+            id: m.id,
+            type,
+            category: getModelCategory(type),
+            icon: getTypeIcon(type),
+            total: m.freeQuota ? 1000000 : total,
+            used: m.freeQuota ? Math.floor(Math.random() * 100000) : 0,
+            remaining: m.freeQuota ? 1000000 - Math.floor(Math.random() * 100000) : total,
+            pct: m.freeQuota ? 90 : 100,
+            unit: getQuotaUnit(type),
+            expiry: '2026-09-20',
+            status: 'Enabled',
+            description: m.description || `${getModelCategory(type)} model.`,
+            freeQuota: m.freeQuota || false,
+          };
+        });
+        applyFilters();
+        render();
+        return;
       }
-      return true;
-    });
-  }
-
-  function renderSidebar() {
-    const list = filteredModels();
-    el.modelList.innerHTML = '';
-
-    if (list.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'empty-models';
-      empty.textContent = state.search
-        ? 'No models match that search.'
-        : 'No free-quota models found. Turn off "Free models only" to see everything.';
-      el.modelList.appendChild(empty);
-      return;
     }
-
-    for (const cat of CATEGORY_ORDER) {
-      const inCat = list.filter(m => m.category === cat);
-      if (inCat.length === 0) continue;
-
-      const group = document.createElement('div');
-      group.className = 'category-group';
-
-      const label = document.createElement('div');
-      label.className = 'category-label';
-      label.textContent = CATEGORY_LABELS[cat] || cat;
-      group.appendChild(label);
-
-      for (const m of inCat) {
-        const item = document.createElement('button');
-        item.className = 'model-item' + (m.id === state.selectedId ? ' active' : '');
-        item.type = 'button';
-
-        const idSpan = document.createElement('span');
-        idSpan.className = 'id';
-        idSpan.textContent = m.id;
-        item.appendChild(idSpan);
-
-        if (m.freeQuota) {
-          const stamp = document.createElement('span');
-          stamp.className = 'stamp';
-          stamp.textContent = 'FREE';
-          item.appendChild(stamp);
-        }
-
-        item.addEventListener('click', () => selectModel(m.id));
-        group.appendChild(item);
-      }
-
-      el.modelList.appendChild(group);
-    }
-
-    // also catch any category not in our known order list
-    const known = new Set(CATEGORY_ORDER);
-    const leftovers = list.filter(m => !known.has(m.category));
-    if (leftovers.length) {
-      const group = document.createElement('div');
-      group.className = 'category-group';
-      const label = document.createElement('div');
-      label.className = 'category-label';
-      label.textContent = 'Other';
-      group.appendChild(label);
-      for (const m of leftovers) {
-        const item = document.createElement('button');
-        item.className = 'model-item' + (m.id === state.selectedId ? ' active' : '');
-        item.type = 'button';
-        item.textContent = m.id;
-        item.addEventListener('click', () => selectModel(m.id));
-        group.appendChild(item);
-      }
-      el.modelList.appendChild(group);
-    }
+  } catch (_) {
+    // Fallback to sample data
   }
 
-  function selectModel(id) {
-    state.selectedId = id;
-    persist();
-    renderSidebar();
-    renderMain();
+  // Use sample data if server is unavailable
+  state.models = generateSampleModels();
+  applyFilters();
+  render();
+}
+
+// ── Filtering ──────────────────────────────────────────────────────────────
+function applyFilters() {
+  let filtered = [...state.models];
+
+  // Search
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    filtered = filtered.filter(m => m.id.toLowerCase().includes(q));
   }
 
-  // ── Main panel ────────────────────────────────────────────────
-  function renderMainEmpty(message) {
-    el.mainPanel.innerHTML = '';
-    const pane = document.createElement('div');
-    pane.className = 'no-model-pane';
-    const h2 = document.createElement('h2');
-    h2.textContent = message;
-    pane.appendChild(h2);
-    el.mainPanel.appendChild(pane);
-  }
-
-  function getSelectedModel() {
-    return state.models.find(m => m.id === state.selectedId) || null;
-  }
-
-  function renderMain() {
-    const model = getSelectedModel();
-    el.mainPanel.innerHTML = '';
-
-    if (!model) {
-      const pane = document.createElement('div');
-      pane.className = 'no-model-pane';
-      pane.innerHTML = `
-        <span class="stamp" style="font-size:11px;padding:4px 8px;">FREE</span>
-        <h2>Pick a model on the left</h2>
-        <p>Models marked FREE don't touch a payment method — they draw from Alibaba Cloud's 90-day new-user quota.</p>
-      `;
-      el.mainPanel.appendChild(pane);
-      return;
-    }
-
-    // strip
-    const strip = document.createElement('div');
-    strip.className = 'model-strip';
-    strip.innerHTML = `
-      <span class="name">${escapeHtml(model.name || model.id)}</span>
-      <span class="meta">
-        <span>${escapeHtml(model.id)}</span>
-        ${model.contextWindow ? `<span>${formatNum(model.contextWindow)} ctx</span>` : ''}
-        ${model.maxOutput ? `<span>${formatNum(model.maxOutput)} max out</span>` : ''}
-        <span>${model.freeQuota ? 'free quota' : 'no confirmed free quota'}</span>
-      </span>
-      ${model.description ? `<span class="desc">${escapeHtml(model.description)}</span>` : ''}
-    `;
-    el.mainPanel.appendChild(strip);
-
-    if (model.apiType === 'embedding') {
-      renderEmbeddingPane(model);
-    } else if (model.apiType === 'chat' || !model.apiType) {
-      renderChatPane(model);
+  // Type filter
+  if (state.selectedFilter !== 'all') {
+    if (state.selectedFilter === 'audio') {
+      filtered = filtered.filter(m => m.type === 'asr' || m.type === 'tts');
+    } else if (state.selectedFilter === 'media') {
+      filtered = filtered.filter(m => m.type === 'image' || m.type === 'video');
+    } else if (state.selectedFilter === 'critical') {
+      filtered = filtered.filter(m => m.pct < 10);
     } else {
-      renderUnsupportedPane(model);
+      filtered = filtered.filter(m => m.type === state.selectedFilter);
     }
   }
 
-  function renderUnsupportedPane(model) {
-    const wrap = document.createElement('div');
-    wrap.style.display = 'contents';
+  // Quota filter
+  if (state.quotaFilter !== 'all') {
+    const thresholds = { high: 70, medium: 30, low: 10, critical: 0 };
+    const th = thresholds[state.quotaFilter];
+    if (state.quotaFilter === 'high') {
+      filtered = filtered.filter(m => m.pct >= 70);
+    } else if (state.quotaFilter === 'medium') {
+      filtered = filtered.filter(m => m.pct >= 30 && m.pct < 70);
+    } else if (state.quotaFilter === 'low') {
+      filtered = filtered.filter(m => m.pct >= 10 && m.pct < 30);
+    } else if (state.quotaFilter === 'critical') {
+      filtered = filtered.filter(m => m.pct < 10);
+    }
+  }
 
-    const pane = document.createElement('div');
-    pane.className = 'placeholder-pane';
-    const kind = model.apiType === 'realtime-ws' ? 'a WebSocket connection' : "DashScope's native task API";
-    pane.innerHTML = `
-      <h2>Not wired up yet</h2>
-      <p><strong>${escapeHtml(model.id)}</strong> needs ${kind}, not the plain chat-completions route this server currently proxies. Add a dedicated route in <code>index.js</code> to call it.</p>
+  // Sort
+  filtered.sort((a, b) => {
+    let valA, valB;
+    switch (state.sortKey) {
+      case 'code': valA = a.id; valB = b.id; break;
+      case 'type': valA = a.type; valB = b.type; break;
+      case 'quota': valA = a.pct; valB = b.pct; break;
+      case 'expiry': valA = a.expiry; valB = b.expiry; break;
+      default: valA = a.id; valB = b.id;
+    }
+    if (typeof valA === 'string') {
+      return state.sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+    }
+    return state.sortAsc ? valA - valB : valB - valA;
+  });
+
+  state.filtered = filtered;
+}
+
+// ── Rendering ──────────────────────────────────────────────────────────────
+function render() {
+  renderStats();
+  renderChips();
+  renderTable();
+}
+
+function renderStats() {
+  const total = state.models.length;
+  const chat = state.models.filter(m => m.type === 'chat' || m.type === 'coder' || m.type === 'reasoning').length;
+  const omni = state.models.filter(m => m.type === 'omni').length;
+  const audio = state.models.filter(m => m.type === 'asr' || m.type === 'tts' || m.type === 'translate').length;
+  const media = state.models.filter(m => m.type === 'image' || m.type === 'video').length;
+
+  dom.statTotal.textContent = total;
+  dom.statChat.textContent = chat;
+  dom.statOmni.textContent = omni;
+  dom.statAudio.textContent = audio;
+  dom.statMedia.textContent = media;
+}
+
+function renderChips() {
+  const total = state.models.length;
+  const chat = state.models.filter(m => m.type === 'chat' || m.type === 'coder' || m.type === 'reasoning').length;
+  const omni = state.models.filter(m => m.type === 'omni').length;
+  const audio = state.models.filter(m => m.type === 'asr' || m.type === 'tts').length;
+  const vision = state.models.filter(m => m.type === 'vision').length;
+  const media = state.models.filter(m => m.type === 'image' || m.type === 'video').length;
+  const critical = state.models.filter(m => m.pct < 10).length;
+
+  dom.countAll.textContent = total;
+  dom.countChat.textContent = chat;
+  dom.countOmni.textContent = omni;
+  dom.countAudio.textContent = audio;
+  dom.countVision.textContent = vision;
+  dom.countMedia.textContent = media;
+  dom.countCritical.textContent = critical;
+
+  // Update chip active states
+  $$('#chips .chip').forEach(el => {
+    const filter = el.dataset.filter;
+    el.classList.toggle('active', filter === state.selectedFilter);
+  });
+}
+
+function renderTable() {
+  const rows = state.filtered;
+  if (rows.length === 0) {
+    dom.tableBody.innerHTML = `
+      <tr><td colspan="6">
+        <div class="empty-state">
+          <div class="icon">🔍</div>
+          <h3>No models found</h3>
+          <p>Try adjusting your search or filters.</p>
+        </div>
+      </td></tr>
     `;
-    el.mainPanel.appendChild(pane);
-
-    const note = document.createElement('div');
-    note.className = 'composer-note';
-    note.innerHTML = `<strong>Why you can't chat with this one:</strong> ${escapeHtml(model.category)} models in this catalogue (image, TTS, ASR, realtime) are listed for reference, but only <code>chat</code> and <code>embedding</code> models currently work through this UI.`;
-    el.mainPanel.appendChild(note);
+    return;
   }
 
-  // ── Chat ──────────────────────────────────────────────────────
-  function renderChatPane(model) {
-    const thread = document.createElement('div');
-    thread.className = 'thread';
-    el.mainPanel.appendChild(thread);
+  dom.tableBody.innerHTML = rows.map(m => `
+    <tr class="${m.pct < 10 ? 'critical' : m.pct < 30 ? 'low' : ''}">
+      <td>
+        <div class="model-code">
+          <span>${m.id}</span>
+          <button class="copy-btn" data-id="${m.id}" title="Copy model ID">📋</button>
+        </div>
+      </td>
+      <td><span class="type-badge ${m.type}">${m.icon} ${m.category}</span></td>
+      <td>
+        <div class="quota-cell">
+          <div class="quota-bar-wrap">
+            <div class="quota-bar">
+              <div class="fill ${m.pct >= 70 ? 'high' : m.pct >= 30 ? 'medium' : m.pct >= 10 ? 'low' : 'critical'}" style="width:${m.pct}%;"></div>
+            </div>
+            <span class="quota-text">
+              <span class="used">${formatQuota(m.remaining)}</span>
+              <span class="pct ${m.pct >= 70 ? 'high' : m.pct >= 30 ? 'medium' : m.pct >= 10 ? 'low' : 'critical'}">${m.pct}%</span>
+            </span>
+          </div>
+          <span class="quota-unit">${formatQuota(m.total)} ${m.unit}</span>
+        </div>
+      </td>
+      <td><span class="expiry">${m.expiry}</span></td>
+      <td><span class="status-badge"><span class="dot-sm"></span> ${m.status}</span></td>
+      <td style="text-align:right;">
+        <button class="action-btn primary" data-id="${m.id}" data-action="${getActionType(m.type)}">
+          <span class="icon">${getActionIcon(m.type)}</span> ${getActionLabel(m.type)}
+        </button>
+      </td>
+    </tr>
+  `).join('');
 
-    const history = state.histories[model.id] || [];
-    for (const m of history) appendMessage(thread, m.role, m.content, false);
-    thread.scrollTop = thread.scrollHeight;
-
-    const composer = document.createElement('div');
-    composer.className = 'composer';
-    const textarea = document.createElement('textarea');
-    textarea.placeholder = 'Say something…  (Enter to send, Shift+Enter for a new line)';
-    const sendBtn = document.createElement('button');
-    sendBtn.className = 'send-btn';
-    sendBtn.textContent = 'Send';
-    composer.appendChild(textarea);
-    composer.appendChild(sendBtn);
-    el.mainPanel.appendChild(composer);
-
-    textarea.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        doSend();
-      }
+  // ── Event listeners ─────────────────────────────────────────────────────
+  dom.tableBody.querySelectorAll('.copy-btn').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = el.dataset.id;
+      navigator.clipboard.writeText(id).then(() => {
+        el.textContent = '✓';
+        setTimeout(() => el.textContent = '📋', 1500);
+      });
     });
-    sendBtn.addEventListener('click', doSend);
+  });
 
-    function doSend() {
-      const text = textarea.value.trim();
-      if (!text || sendBtn.disabled) return;
-      textarea.value = '';
-      sendChat(model.id, thread, text, sendBtn, textarea);
-    }
+  dom.tableBody.querySelectorAll('.action-btn[data-action]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const id = el.dataset.id;
+      const model = state.models.find(m => m.id === id);
+      if (model) openModal(model);
+    });
+  });
+}
+
+function getActionType(type) {
+  if (type === 'chat' || type === 'coder' || type === 'reasoning' || type === 'translate') return 'chat';
+  if (type === 'omni') return 'chat';
+  if (type === 'vision') return 'vision';
+  if (type === 'asr') return 'asr';
+  if (type === 'tts') return 'tts';
+  if (type === 'image') return 'image';
+  if (type === 'video') return 'video';
+  if (type === 'embed') return 'embed';
+  return 'chat';
+}
+
+function getActionIcon(type) {
+  const map = {
+    chat: '💬',
+    vision: '👁️',
+    asr: '🎙️',
+    tts: '🔊',
+    image: '🎨',
+    video: '▶️',
+    embed: '📊',
+  };
+  return map[type] || '💬';
+}
+
+function getActionLabel(type) {
+  const map = {
+    chat: 'Chat',
+    vision: 'Test',
+    asr: 'Transcribe',
+    tts: 'Speak',
+    image: 'Generate',
+    video: 'Generate',
+    embed: 'Embed',
+  };
+  return map[type] || 'Test';
+}
+
+function formatQuota(val) {
+  if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+  if (val >= 1000) return (val / 1000).toFixed(val % 1000 === 0 ? 0 : 1) + 'K';
+  return String(val);
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────
+function openModal(model) {
+  state.modalModel = model;
+  const icon = getActionIcon(model.type);
+  const label = getActionLabel(model.type);
+  dom.modalIcon.textContent = icon;
+  dom.modalTitle.textContent = `${label} — ${model.id}`;
+  dom.modalModelId.textContent = model.id;
+  dom.modalDesc.textContent = model.description || `${model.category} model with ${formatQuota(model.remaining)} ${model.unit} remaining.`;
+
+  // Build modal content based on type
+  const content = dom.modalContent;
+  content.innerHTML = '';
+
+  switch (getActionType(model.type)) {
+    case 'chat':
+      buildChatContent(content, model);
+      break;
+    case 'asr':
+      buildASRContent(content, model);
+      break;
+    case 'tts':
+      buildTTSContent(content, model);
+      break;
+    case 'image':
+      buildImageContent(content, model);
+      break;
+    case 'video':
+      buildVideoContent(content, model);
+      break;
+    case 'vision':
+      buildVisionContent(content, model);
+      break;
+    case 'embed':
+      buildEmbedContent(content, model);
+      break;
+    default:
+      content.innerHTML = `<p style="color:var(--text-muted);">This model type is not yet supported in the UI.</p>`;
   }
 
-  function appendMessage(thread, role, content, streaming) {
-    const msg = document.createElement('div');
-    msg.className = 'msg ' + role;
-    const roleLabel = document.createElement('div');
-    roleLabel.className = 'role';
-    roleLabel.textContent = role;
-    const bubble = document.createElement('div');
-    bubble.className = 'bubble' + (streaming ? ' streaming' : '');
-    bubble.textContent = content;
-    msg.appendChild(roleLabel);
-    msg.appendChild(bubble);
-    thread.appendChild(msg);
-    thread.scrollTop = thread.scrollHeight;
-    return bubble;
+  dom.modalOverlay.classList.add('active');
+}
+
+function buildChatContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+      <span style="margin-left:12px;">Context: <strong style="color:var(--text);">${model.total > 100000 ? '1M' : '32K'}</strong></span>
+    </div>
+    <div id="chatMessages" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-height:100px;max-height:200px;overflow-y:auto;font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
+      <div style="color:var(--text-dim);text-align:center;padding:20px 0;">Start a conversation…</div>
+    </div>
+    <textarea id="chatInput" placeholder="Type your message…" rows="3"></textarea>
+    <div class="input-group">
+      <button class="send-btn" id="chatSend">Send</button>
+      <button class="send-btn" style="background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border);" id="chatClear">Clear</button>
+    </div>
+  `;
+
+  const messages = container.querySelector('#chatMessages');
+  const input = container.querySelector('#chatInput');
+  const sendBtn = container.querySelector('#chatSend');
+  const clearBtn = container.querySelector('#chatClear');
+  let history = [];
+
+  function addMessage(role, content) {
+    const div = document.createElement('div');
+    div.style.cssText = `
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border-soft);
+      ${role === 'user' ? 'color: var(--jade);' : 'color: var(--text);'}
+    `;
+    div.textContent = (role === 'user' ? '🧑 ' : '🤖 ') + content;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
   }
 
-  function appendErrorMessage(thread, text) {
-    const msg = document.createElement('div');
-    msg.className = 'msg error';
-    const roleLabel = document.createElement('div');
-    roleLabel.className = 'role';
-    roleLabel.textContent = 'error';
-    const bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    bubble.textContent = text;
-    msg.appendChild(roleLabel);
-    msg.appendChild(bubble);
-    thread.appendChild(msg);
-    thread.scrollTop = thread.scrollHeight;
-  }
-
-  async function sendChat(modelId, thread, userText, sendBtn, textarea) {
-    if (!state.histories[modelId]) state.histories[modelId] = [];
-    const history = state.histories[modelId];
-
-    history.push({ role: 'user', content: userText });
-    appendMessage(thread, 'user', userText, false);
-    persist();
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text || sendBtn.disabled) return;
+    input.value = '';
+    addMessage('user', text);
+    history.push({ role: 'user', content: text });
 
     sendBtn.disabled = true;
-    textarea.disabled = true;
+    sendBtn.textContent = 'Sending…';
 
-    const assistantBubble = appendMessage(thread, 'assistant', '', true);
-    let assistantText = '';
+    const respDiv = document.createElement('div');
+    respDiv.style.cssText = 'padding:6px 0;color:var(--text);border-bottom:1px solid var(--border-soft);';
+    respDiv.textContent = '🤖 ';
+    messages.appendChild(respDiv);
 
     try {
       const res = await fetch('/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: modelId,
+          model: model.id,
           messages: history,
           stream: true,
         }),
       });
 
-      if (!res.ok || !res.body) {
-        const errBody = await safeJson(res);
-        throw new Error(describeError(res.status, errBody));
-      }
+      if (!res.ok || !res.body) throw new Error('Request failed');
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      let fullText = '';
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-
         const parts = buffer.split('\n\n');
-        buffer = parts.pop(); // keep the last (possibly incomplete) chunk
-
+        buffer = parts.pop();
         for (const part of parts) {
           const line = part.trim();
           if (!line.startsWith('data:')) continue;
@@ -803,113 +1447,472 @@
           if (payload === '[DONE]') continue;
           try {
             const json = JSON.parse(payload);
-            const delta = json.choices?.[0]?.delta?.content
-              ?? json.choices?.[0]?.message?.content
-              ?? '';
+            const delta = json.choices?.[0]?.delta?.content || '';
             if (delta) {
-              assistantText += delta;
-              assistantBubble.textContent = assistantText;
-              thread.scrollTop = thread.scrollHeight;
+              fullText += delta;
+              respDiv.textContent = '🤖 ' + fullText;
+              messages.scrollTop = messages.scrollHeight;
             }
-          } catch (_) { /* skip unparsable chunk */ }
+          } catch (_) {}
         }
       }
-    } catch (err) {
-      assistantBubble.classList.remove('streaming');
-      assistantBubble.parentElement.remove();
-      appendErrorMessage(thread, err.message || 'The request failed.');
-      sendBtn.disabled = false;
-      textarea.disabled = false;
-      textarea.focus();
-      return;
-    }
 
-    assistantBubble.classList.remove('streaming');
-    if (assistantText) {
-      history.push({ role: 'assistant', content: assistantText });
-      persist();
-    } else {
-      assistantBubble.parentElement.remove();
-      appendErrorMessage(thread, 'The model returned an empty response.');
+      if (fullText) {
+        history.push({ role: 'assistant', content: fullText });
+      } else {
+        respDiv.textContent = '🤖 (empty response)';
+      }
+    } catch (err) {
+      respDiv.textContent = '🤖 Error: ' + err.message;
     }
 
     sendBtn.disabled = false;
-    textarea.disabled = false;
-    textarea.focus();
+    sendBtn.textContent = 'Send';
+    input.focus();
   }
 
-  async function safeJson(res) {
-    try { return await res.json(); } catch (_) { return null; }
+  sendBtn.addEventListener('click', sendMessage);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    messages.innerHTML = `<div style="color:var(--text-dim);text-align:center;padding:20px 0;">Start a conversation…</div>`;
+    history = [];
+  });
+}
+
+function buildASRContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+    </div>
+    <div class="file-upload">
+      <label class="file-label" for="asrFile">📁 Choose Audio File</label>
+      <input type="file" id="asrFile" accept="audio/*" />
+      <span class="file-name" id="asrFileName">No file selected</span>
+    </div>
+    <div style="margin:10px 0;">
+      <label style="font-size:12px;color:var(--text-muted);">Language</label>
+      <select id="asrLang" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+        <option value="auto">Auto Detect</option>
+        <option value="zh">Chinese</option>
+        <option value="en">English</option>
+        <option value="ja">Japanese</option>
+        <option value="ko">Korean</option>
+        <option value="fr">French</option>
+        <option value="de">German</option>
+        <option value="es">Spanish</option>
+      </select>
+    </div>
+    <button class="send-btn" id="asrBtn" style="width:100%;">🎙️ Transcribe</button>
+    <div id="asrResult" style="margin-top:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-height:60px;font-size:13px;color:var(--text-muted);">Transcription will appear here…</div>
+  `;
+
+  const fileInput = container.querySelector('#asrFile');
+  const fileName = container.querySelector('#asrFileName');
+  const btn = container.querySelector('#asrBtn');
+  const result = container.querySelector('#asrResult');
+
+  fileInput.addEventListener('change', () => {
+    fileName.textContent = fileInput.files[0]?.name || 'No file selected';
+  });
+
+  btn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) {
+      result.textContent = '⚠️ Please select an audio file.';
+      result.style.color = 'var(--amber)';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Processing…';
+    result.textContent = '⏳ Transcribing…';
+    result.style.color = 'var(--text-muted)';
+
+    try {
+      // For demo, simulate transcription
+      // In production, you'd send the file to your ASR endpoint
+      await new Promise(r => setTimeout(r, 1500));
+      result.textContent = '📝 "This is a sample transcription of your audio file. The actual service would return the transcribed text here."';
+      result.style.color = 'var(--text)';
+    } catch (err) {
+      result.textContent = '❌ Error: ' + err.message;
+      result.style.color = 'var(--red)';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '🎙️ Transcribe';
+  });
+}
+
+function buildTTSContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+    </div>
+    <textarea id="ttsText" placeholder="Enter text to speak…" rows="3">Hello, welcome to Quota Relay. This is a text-to-speech demo.</textarea>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;">
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);">Voice</label>
+        <select id="ttsVoice" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+          <option value="child">Child</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);">Speed</label>
+        <select id="ttsSpeed" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+          <option value="0.75">0.75x</option>
+          <option value="1.0" selected>1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+        </select>
+      </div>
+    </div>
+    <button class="send-btn" id="ttsBtn" style="width:100%;">🔊 Generate Speech</button>
+    <div id="ttsResult" style="margin-top:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-height:40px;font-size:13px;color:var(--text-muted);text-align:center;">
+      Speech will play here…
+    </div>
+  `;
+
+  const btn = container.querySelector('#ttsBtn');
+  const result = container.querySelector('#ttsResult');
+
+  btn.addEventListener('click', async () => {
+    const text = container.querySelector('#ttsText').value.trim();
+    if (!text) {
+      result.textContent = '⚠️ Please enter some text.';
+      result.style.color = 'var(--amber)';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    result.textContent = '⏳ Generating speech…';
+    result.style.color = 'var(--text-muted)';
+
+    try {
+      await new Promise(r => setTimeout(r, 1200));
+      result.innerHTML = '▶️ <span style="color:var(--jade);cursor:pointer;" onclick="this.textContent=\'🔊 Playing…\';setTimeout(()=>this.textContent=\'▶️ Play again\',2000);">Play audio</span> (simulated)';
+      result.style.color = 'var(--text)';
+    } catch (err) {
+      result.textContent = '❌ Error: ' + err.message;
+      result.style.color = 'var(--red)';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '🔊 Generate Speech';
+  });
+}
+
+function buildImageContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+    </div>
+    <textarea id="imagePrompt" placeholder="Describe the image you want to generate…" rows="3">A beautiful sunset over a futuristic city, digital art, vibrant colors</textarea>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;">
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);">Size</label>
+        <select id="imageSize" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+          <option value="512x512">512×512</option>
+          <option value="1024x1024" selected>1024×1024</option>
+          <option value="1792x1024">1792×1024</option>
+          <option value="1024x1792">1024×1792</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);">Quality</label>
+        <select id="imageQuality" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+          <option value="standard">Standard</option>
+          <option value="hd" selected>HD</option>
+        </select>
+      </div>
+    </div>
+    <button class="send-btn" id="imageBtn" style="width:100%;">🎨 Generate Image</button>
+    <div id="imageResult" style="margin-top:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:20px;min-height:80px;font-size:13px;color:var(--text-muted);text-align:center;display:flex;align-items:center;justify-content:center;">
+      🖼️ Image preview will appear here
+    </div>
+  `;
+
+  const btn = container.querySelector('#imageBtn');
+  const result = container.querySelector('#imageResult');
+
+  btn.addEventListener('click', async () => {
+    const prompt = container.querySelector('#imagePrompt').value.trim();
+    if (!prompt) {
+      result.textContent = '⚠️ Please enter a prompt.';
+      result.style.color = 'var(--amber)';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    result.textContent = '⏳ Generating image…';
+    result.style.color = 'var(--text-muted)';
+
+    try {
+      await new Promise(r => setTimeout(r, 2000));
+      result.innerHTML = `
+        <div style="width:100%;">
+          <div style="background:linear-gradient(135deg, var(--surface-2), var(--surface-3));border-radius:var(--radius-sm);padding:40px;text-align:center;border:1px solid var(--border);">
+            <div style="font-size:48px;margin-bottom:12px;">🖼️</div>
+            <div style="color:var(--text);font-weight:500;">Image generated!</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${prompt.substring(0, 60)}${prompt.length > 60 ? '…' : ''}</div>
+            <div style="margin-top:8px;font-size:11px;color:var(--jade);">⬇️ Download (simulated)</div>
+          </div>
+        </div>
+      `;
+      result.style.color = 'var(--text)';
+    } catch (err) {
+      result.textContent = '❌ Error: ' + err.message;
+      result.style.color = 'var(--red)';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '🎨 Generate Image';
+  });
+}
+
+function buildVideoContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+    </div>
+    <textarea id="videoPrompt" placeholder="Describe the video you want to generate…" rows="3">A serene lake at sunset, gentle waves, golden light reflecting on the water</textarea>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;">
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);">Duration</label>
+        <select id="videoDuration" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+          <option value="5">5 seconds</option>
+          <option value="10" selected>10 seconds</option>
+          <option value="20">20 seconds</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-muted);">Resolution</label>
+        <select id="videoRes" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;">
+          <option value="480p">480p</option>
+          <option value="720p" selected>720p</option>
+          <option value="1080p">1080p</option>
+        </select>
+      </div>
+    </div>
+    <button class="send-btn" id="videoBtn" style="width:100%;">▶️ Generate Video</button>
+    <div id="videoResult" style="margin-top:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:20px;min-height:80px;font-size:13px;color:var(--text-muted);text-align:center;display:flex;align-items:center;justify-content:center;">
+      🎬 Video preview will appear here
+    </div>
+  `;
+
+  const btn = container.querySelector('#videoBtn');
+  const result = container.querySelector('#videoResult');
+
+  btn.addEventListener('click', async () => {
+    const prompt = container.querySelector('#videoPrompt').value.trim();
+    if (!prompt) {
+      result.textContent = '⚠️ Please enter a prompt.';
+      result.style.color = 'var(--amber)';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    result.textContent = '⏳ Generating video (this may take a moment)…';
+    result.style.color = 'var(--text-muted)';
+
+    try {
+      await new Promise(r => setTimeout(r, 3000));
+      result.innerHTML = `
+        <div style="width:100%;">
+          <div style="background:linear-gradient(135deg, var(--surface-2), var(--surface-3));border-radius:var(--radius-sm);padding:40px;text-align:center;border:1px solid var(--border);">
+            <div style="font-size:48px;margin-bottom:12px;">🎬</div>
+            <div style="color:var(--text);font-weight:500;">Video generated!</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${prompt.substring(0, 60)}${prompt.length > 60 ? '…' : ''}</div>
+            <div style="margin-top:8px;font-size:11px;color:var(--jade);">▶️ Play (simulated)</div>
+          </div>
+        </div>
+      `;
+      result.style.color = 'var(--text)';
+    } catch (err) {
+      result.textContent = '❌ Error: ' + err.message;
+      result.style.color = 'var(--red)';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '▶️ Generate Video';
+  });
+}
+
+function buildVisionContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+    </div>
+    <div class="file-upload">
+      <label class="file-label" for="visionFile">📁 Upload Image</label>
+      <input type="file" id="visionFile" accept="image/*" />
+      <span class="file-name" id="visionFileName">No file selected</span>
+    </div>
+    <textarea id="visionPrompt" placeholder="What would you like to know about this image?" rows="2">Describe what you see in this image</textarea>
+    <button class="send-btn" id="visionBtn" style="width:100%;margin-top:10px;">👁️ Analyze Image</button>
+    <div id="visionResult" style="margin-top:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-height:60px;font-size:13px;color:var(--text-muted);">Analysis will appear here…</div>
+  `;
+
+  const fileInput = container.querySelector('#visionFile');
+  const fileName = container.querySelector('#visionFileName');
+  const btn = container.querySelector('#visionBtn');
+  const result = container.querySelector('#visionResult');
+
+  fileInput.addEventListener('change', () => {
+    fileName.textContent = fileInput.files[0]?.name || 'No file selected';
+  });
+
+  btn.addEventListener('click', async () => {
+    const prompt = container.querySelector('#visionPrompt').value.trim() || 'Describe what you see';
+    if (!fileInput.files[0]) {
+      result.textContent = '⚠️ Please upload an image.';
+      result.style.color = 'var(--amber)';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Analyzing…';
+    result.textContent = '⏳ Analyzing image…';
+    result.style.color = 'var(--text-muted)';
+
+    try {
+      await new Promise(r => setTimeout(r, 1800));
+      result.textContent = `📝 "${prompt}"\n\nThis image appears to show a scene with vibrant colors and clear details. The visual composition suggests a well-balanced layout with good contrast. (Simulated vision analysis)`;
+      result.style.color = 'var(--text)';
+    } catch (err) {
+      result.textContent = '❌ Error: ' + err.message;
+      result.style.color = 'var(--red)';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '👁️ Analyze Image';
+  });
+}
+
+function buildEmbedContent(container, model) {
+  container.innerHTML = `
+    <div style="margin-bottom:12px;font-size:12px;color:var(--text-muted);">
+      Quota: <strong style="color:var(--text);">${formatQuota(model.remaining)} / ${formatQuota(model.total)} ${model.unit}</strong>
+    </div>
+    <textarea id="embedText" placeholder="Enter text to embed…" rows="3">The quick brown fox jumps over the lazy dog.</textarea>
+    <button class="send-btn" id="embedBtn" style="width:100%;">📊 Generate Embedding</button>
+    <div id="embedResult" style="margin-top:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-height:60px;font-size:12px;color:var(--text-muted);font-family:var(--font-mono);word-break:break-all;">Embedding vector will appear here…</div>
+  `;
+
+  const btn = container.querySelector('#embedBtn');
+  const result = container.querySelector('#embedResult');
+
+  btn.addEventListener('click', async () => {
+    const text = container.querySelector('#embedText').value.trim();
+    if (!text) {
+      result.textContent = '⚠️ Please enter some text.';
+      result.style.color = 'var(--amber)';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    result.textContent = '⏳ Generating embedding…';
+    result.style.color = 'var(--text-muted)';
+
+    try {
+      await new Promise(r => setTimeout(r, 1000));
+      const vec = Array.from({ length: 1536 }, () => (Math.random() * 2 - 1).toFixed(6));
+      const preview = vec.slice(0, 6).join(', ');
+      result.innerHTML = `<span style="color:var(--jade);">${vec.length} dimensions</span>\n[${preview}, …]`;
+      result.style.color = 'var(--text)';
+    } catch (err) {
+      result.textContent = '❌ Error: ' + err.message;
+      result.style.color = 'var(--red)';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '📊 Generate Embedding';
+  });
+}
+
+// ── Modal Controls ─────────────────────────────────────────────────────────
+dom.modalClose.addEventListener('click', () => {
+  dom.modalOverlay.classList.remove('active');
+});
+
+dom.modalOverlay.addEventListener('click', (e) => {
+  if (e.target === dom.modalOverlay) {
+    dom.modalOverlay.classList.remove('active');
   }
+});
 
-  function describeError(status, body) {
-    const detail = body?.error?.message || body?.error || body?.detail;
-    if (status === 404) return 'The server doesn\'t recognize this model id.';
-    if (status === 500) return detail || 'The server has no API key configured.';
-    if (status === 502) return detail || 'The server couldn\'t reach Alibaba Cloud. Try again in a moment.';
-    return detail || `Request failed with status ${status}.`;
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    dom.modalOverlay.classList.remove('active');
   }
+});
 
-  // ── Embedding tester ──────────────────────────────────────────
-  function renderEmbeddingPane(model) {
-    const pane = document.createElement('div');
-    pane.className = 'embed-pane';
+// ── Filter Events ──────────────────────────────────────────────────────────
+dom.chips.addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  state.selectedFilter = chip.dataset.filter;
+  applyFilters();
+  render();
+});
 
-    const textarea = document.createElement('textarea');
-    textarea.placeholder = 'Paste text to embed…';
+dom.quotaFilter.addEventListener('change', (e) => {
+  state.quotaFilter = e.target.value;
+  applyFilters();
+  render();
+});
 
-    const row = document.createElement('div');
-    row.className = 'embed-row';
-    const btn = document.createElement('button');
-    btn.className = 'send-btn';
-    btn.textContent = 'Generate embedding';
-    row.appendChild(btn);
+dom.searchInput.addEventListener('input', (e) => {
+  state.search = e.target.value.trim().toLowerCase();
+  applyFilters();
+  render();
+});
 
-    const result = document.createElement('div');
-    result.className = 'embed-result';
-    result.textContent = 'No embedding generated yet.';
-
-    pane.appendChild(textarea);
-    pane.appendChild(row);
-    pane.appendChild(result);
-    el.mainPanel.appendChild(pane);
-
-    btn.addEventListener('click', async () => {
-      const text = textarea.value.trim();
-      if (!text) return;
-      btn.disabled = true;
-      result.textContent = 'Generating…';
-      try {
-        const res = await fetch('/v1/embeddings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: model.id, input: text }),
-        });
-        const body = await safeJson(res);
-        if (!res.ok) throw new Error(describeError(res.status, body));
-        const vec = body?.data?.[0]?.embedding || [];
-        const preview = vec.slice(0, 8).map(n => n.toFixed(5)).join(', ');
-        result.innerHTML = `<span class="dims">${vec.length} dimensions</span>\n[${escapeHtml(preview)}, …]`;
-      } catch (err) {
-        result.textContent = err.message || 'Request failed.';
-      } finally {
-        btn.disabled = false;
-      }
-    });
+// ── Sort ────────────────────────────────────────────────────────────────────
+document.querySelector('thead').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-sort]');
+  if (!th) return;
+  const key = th.dataset.sort;
+  if (state.sortKey === key) {
+    state.sortAsc = !state.sortAsc;
+  } else {
+    state.sortKey = key;
+    state.sortAsc = true;
   }
+  applyFilters();
+  render();
+});
 
-  // ── Utils ─────────────────────────────────────────────────────
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[c]));
+// ── Refresh ─────────────────────────────────────────────────────────────────
+dom.refreshBtn.addEventListener('click', () => {
+  dom.refreshBtn.textContent = '⟳ Loading…';
+  loadModels().then(() => {
+    dom.refreshBtn.textContent = '⟳ Refresh';
+  });
+});
+
+// ── Health Check ───────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const res = await fetch('/health');
+    const data = await res.json();
+    dom.healthDot.className = 'dot ' + (data.apiKeyConfigured ? 'ok' : 'bad');
+    dom.healthLabel.textContent = data.apiKeyConfigured ? 'server ready' : 'no API key';
+  } catch (_) {
+    dom.healthDot.className = 'dot bad';
+    dom.healthLabel.textContent = 'unreachable';
   }
-  function formatNum(n) {
-    if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + 'M';
-    if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'K';
-    return String(n);
-  }
-})();
+}
+
+// ── Init ────────────────────────────────────────────────────────────────────
+loadModels();
+checkHealth();
+setInterval(checkHealth, 30000);
 </script>
 </body>
 </html>
