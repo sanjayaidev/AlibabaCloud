@@ -1,9 +1,10 @@
 // models.js
 // Verified working models in Singapore region
-// Total: 96 working models (79 LLM + 15 Vision + 8 Multi-modal + 2 Embedding + 2 newly added)
+// Total: ~140 working models across all categories
+// Last updated: 2026-06-23
 
 export const MODELS = {
-  // ── LLM Models (80 working) ──────────────────────────────────────────────
+  // ── LLM Models (82 working) ──────────────────────────────────────────────
   llm: [
     'qwen3.5-122b-a10b',
     'qwen3.7-plus',
@@ -84,12 +85,12 @@ export const MODELS = {
     'qwen3.5-plus-2026-04-20',
     'qwen3.7-max',
     'qwen3-next-80b-a3b-instruct',
-    'qwen3-14b',  // Working with enable_thinking: false
-    'qwen-vl-ocr-2025-11-20',  // Now working with image input
-    'qwen-vl-ocr',  // Now working with image input
+    'qwen3-14b',
+    'qwen-vl-ocr-2025-11-20',
+    'qwen-vl-ocr',
   ],
 
-  // ── Vision Models (28 working) ──────────────────────────────────────────
+  // ── Vision Models (47 working) ──────────────────────────────────────────
   vision: [
     // Qwen-Image series (synchronous)
     'qwen-image',
@@ -103,7 +104,7 @@ export const MODELS = {
     'qwen-image-plus',
     'qwen-image-plus-2026-01-09',
     
-    // Image Edit models (now working)
+    // Image Edit models
     'qwen-image-edit-plus',
     'qwen-image-edit-plus-2025-10-30',
     'qwen-image-edit',
@@ -117,21 +118,44 @@ export const MODELS = {
     'wan2.7-image',
     'z-image-turbo',
     
-    // Video models
+    // Async T2I models
+    'wan2.5-t2i-preview',
+    'wan2.1-t2i-turbo',
+    'wan2.2-t2i-flash',
+    'wan2.2-t2i-plus',
+    'wan2.1-t2i-plus',
+    
+    // Video models - T2V
     'wan2.6-t2v',
     'wan2.6-image',
     'wan2.7-t2v',
-    'wan2.7-i2v',
-    'wan2.7-i2v-2026-04-25',
     'wan2.7-t2v-2026-04-25',
     'wan2.2-t2v-plus',
     'wan2.5-t2v-preview',
     'wan2.1-t2v-plus',
     'wan2.1-t2v-turbo',
-    'happyhorse-1.1-i2v',
     'happyhorse-1.1-t2v',
     'happyhorse-1.0-t2v',
+    
+    // Video models - I2V (with img_url)
+    'wan2.7-i2v',
+    'wan2.7-i2v-2026-04-25',
+    'wan2.6-i2v',
+    'wan2.6-i2v-flash',
+    'wan2.5-i2v-preview',
+    'wan2.1-i2v-turbo',
+    'wan2.1-i2v-plus',
+    'wan2.2-i2v-flash',
+    'wan2.2-i2v-plus',  // Uses 1080P resolution
+    'happyhorse-1.1-i2v',
     'happyhorse-1.0-i2v',
+    
+    // Video models - R2V (with reference_image)
+    'wan2.7-r2v',
+    'happyhorse-1.0-r2v',
+    'happyhorse-1.1-r2v',
+    'wan2.6-r2v-flash',  // Uses reference_urls
+    'wan2.6-r2v',        // Uses reference_video_urls with video URL
   ],
 
   // ── Multi-modal Models (8 working) ──────────────────────────────────────
@@ -150,7 +174,7 @@ export const MODELS = {
   embedding: [
     'text-embedding-v3',
     'text-embedding-v4',
-    'qwen3-rerank',  // Working via native rerank endpoint
+    'qwen3-rerank',
   ],
 };
 
