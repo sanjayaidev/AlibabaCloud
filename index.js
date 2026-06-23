@@ -1,9 +1,9 @@
 import express from "express";
 import cors from "cors";
-import { createProxyMiddleware } from "http-proxy-middleware";
 import { MODELS, getModelById } from "./models.js";
 import path from "path";
 import { fileURLToPath } from "url";
+import fetch from "node-fetch";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +14,83 @@ const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY;
 const ALIBABA_BASE_URL =
   process.env.ALIBABA_BASE_URL ||
   "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+
+// ── In-memory usage tracking (per model) ─────────────────────────────────────
+// In production, replace this with a database (Redis, PostgreSQL, etc.)
+const usageTracker = new Map();
+
+/**
+ * Get or create usage record for a model
+ */
+function getUsageRecord(modelId) {
+  if (!usageTracker.has(modelId)) {
+    usageTracker.set(modelId, {
+      modelId,
+      totalRequests: 0,
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      totalTokens: 0,
+      lastUsedAt: null,
+      errors: 0,
+    });
+  }
+  return usageTracker.get(modelId);
+}
+
+/**
+ * Update usage record after a successful API call
+ */
+function updateUsage(modelId, inputTokens, outputTokens) {
+  const record = getUsageRecord(modelId);
+  record.totalRequests += 1;
+  record.totalInputTokens += inputTokens || 0;
+  record.totalOutputTokens += outputTokens || 0;
+  record.totalTokens += (inputTokens || 0) + (outputTokens || 0);
+  record.lastUsedAt = new Date().toISOString();
+  return record;
+}
+
+/**
+ * Increment error count for a model
+ */
+function recordError(modelId) {
+  const record = getUsageRecord(modelId);
+  record.errors += 1;
+  return record;
+}
+
+/**
+ * Get all usage records
+ */
+function getAllUsage() {
+  const result = [];
+  for (const [modelId, record] of usageTracker) {
+    const model = getModelById(modelId);
+    result.push({
+      ...record,
+      modelName: model?.name || modelId,
+      category: model?.category || "unknown",
+      freeQuota: model?.freeQuota || false,
+      freeQuotaDetail: model?.freeQuotaDetail || null,
+    });
+  }
+  return result;
+}
+
+/**
+ * Get usage for a specific model
+ */
+function getModelUsage(modelId) {
+  const record = getUsageRecord(modelId);
+  const model = getModelById(modelId);
+  return {
+    ...record,
+    modelName: model?.name || modelId,
+    category: model?.category || "unknown",
+    freeQuota: model?.freeQuota || false,
+    freeQuotaDetail: model?.freeQuotaDetail || null,
+  };
+}
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.use(
@@ -91,6 +168,23 @@ app.get("/models/:id", (req, res) => {
   res.json(model);
 });
 
+// ── Usage tracking endpoints ──────────────────────────────────────────────────
+app.get("/usage", (req, res) => {
+  const { modelId } = req.query;
+  if (modelId) {
+    res.json(getModelUsage(modelId));
+  } else {
+    res.json({
+      totalModels: usageTracker.size,
+      usage: getAllUsage(),
+    });
+  }
+});
+
+app.get("/usage/:modelId", (req, res) => {
+  res.json(getModelUsage(req.params.modelId));
+});
+
 // ── Auth guard ────────────────────────────────────────────────────────────────
 app.use((req, res, next) => {
   // Skip auth check for static files and health endpoints
@@ -107,52 +201,136 @@ app.use((req, res, next) => {
   next();
 });
 
-// ── Proxy to Alibaba Cloud ────────────────────────────────────────────────────
-// Fix the proxy configuration
-const proxyOptions = {
-  target: ALIBABA_BASE_URL,
-  changeOrigin: true,
-  secure: true,
-  proxyTimeout: 120000,
-  timeout: 120000,
-  on: {
-    proxyReq: (proxyReq, req, res) => {
-      // Inject the server-side API key
-      proxyReq.setHeader("Authorization", `Bearer ${ALIBABA_API_KEY}`);
-      
-      // Log the request
-      console.log(`➜ Proxying ${req.method} ${req.url} to ${ALIBABA_BASE_URL}`);
-      
-      // Validate the model if it's a chat/completions request
-      if (req.body?.model) {
-        const model = getModelById(req.body.model);
-        if (!model) {
-          console.warn(`⚠  Unknown model requested: ${req.body.model}`);
-        } else {
-          console.log(`✓ Model: ${model.id} (${model.category})`);
-        }
-      }
-    },
-    proxyRes: (proxyRes, req, res) => {
-      console.log(`✓ Response ${proxyRes.statusCode} for ${req.method} ${req.url}`);
-    },
-    error: (err, req, res) => {
-      console.error("❌ Proxy error:", err.message);
-      res.status(502).json({ 
-        error: "Bad gateway", 
-        detail: err.message,
-        message: "The proxy could not connect to Alibaba Cloud. Check your API key and network."
-      });
-    },
-  },
-  // Don't rewrite the path - use it as-is
-  pathRewrite: {
-    '^/v1': '/v1'
-  }
-};
+// ── Direct API handler for chat completions ───────────────────────────────────
+app.post("/v1/chat/completions", async (req, res) => {
+  const { model, messages, ...options } = req.body;
 
-// Only proxy /v1/* routes
-app.use("/v1", createProxyMiddleware(proxyOptions));
+  if (!model) {
+    return res.status(400).json({ error: "Model is required" });
+  }
+
+  if (!messages || !Array.isArray(messages)) {
+    return res.status(400).json({ error: "Messages array is required" });
+  }
+
+  const modelInfo = getModelById(model);
+  if (!modelInfo) {
+    console.warn(`⚠  Unknown model requested: ${model}`);
+  } else {
+    console.log(`✓ Model: ${modelInfo.id} (${modelInfo.category})`);
+  }
+
+  try {
+    console.log(`➜ Calling Alibaba API for ${model}...`);
+
+    const response = await fetch(`${ALIBABA_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${ALIBABA_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        ...options,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      recordError(model);
+      console.error(`❌ Alibaba API error: ${response.status}`, data);
+      return res.status(response.status).json(data);
+    }
+
+    // Extract token usage from response
+    const usage = data.usage || {};
+    const inputTokens = usage.prompt_tokens || 0;
+    const outputTokens = usage.completion_tokens || 0;
+
+    // Update usage tracking
+    updateUsage(model, inputTokens, outputTokens);
+
+    console.log(
+      `✓ Success: ${inputTokens + outputTokens} tokens (${inputTokens} in, ${outputTokens} out)`
+    );
+
+    res.json(data);
+  } catch (error) {
+    recordError(model);
+    console.error("❌ Request error:", error.message);
+    res.status(502).json({
+      error: "Bad gateway",
+      detail: error.message,
+      message: "Failed to connect to Alibaba Cloud. Check your API key and network.",
+    });
+  }
+});
+
+// ── Direct API handler for embeddings ─────────────────────────────────────────
+app.post("/v1/embeddings", async (req, res) => {
+  const { model, input, ...options } = req.body;
+
+  if (!model) {
+    return res.status(400).json({ error: "Model is required" });
+  }
+
+  if (!input) {
+    return res.status(400).json({ error: "Input is required" });
+  }
+
+  const modelInfo = getModelById(model);
+  if (!modelInfo) {
+    console.warn(`⚠  Unknown model requested: ${model}`);
+  } else {
+    console.log(`✓ Model: ${modelInfo.id} (${modelInfo.category})`);
+  }
+
+  try {
+    console.log(`➜ Calling Alibaba API for embeddings (${model})...`);
+
+    const response = await fetch(`${ALIBABA_BASE_URL}/embeddings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${ALIBABA_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        input,
+        ...options,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      recordError(model);
+      console.error(`❌ Alibaba API error: ${response.status}`, data);
+      return res.status(response.status).json(data);
+    }
+
+    // Extract token usage from response
+    const usage = data.usage || {};
+    const inputTokens = usage.prompt_tokens || 0;
+
+    // Update usage tracking
+    updateUsage(model, inputTokens, 0);
+
+    console.log(`✓ Success: ${inputTokens} tokens`);
+
+    res.json(data);
+  } catch (error) {
+    recordError(model);
+    console.error("❌ Request error:", error.message);
+    res.status(502).json({
+      error: "Bad gateway",
+      detail: error.message,
+      message: "Failed to connect to Alibaba Cloud. Check your API key and network.",
+    });
+  }
+});
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 app.listen(PORT, '0.0.0.0', () => {
@@ -163,8 +341,10 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`   API key  : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
   console.log(`\n   GET  /models              — full model catalogue`);
   console.log(`   GET  /models?hasFreeQuota=true — free-trial models only`);
-  console.log(`   POST /v1/chat/completions  — proxied to Alibaba Cloud`);
-  console.log(`   POST /v1/embeddings        — proxied to Alibaba Cloud`);
+  console.log(`   GET  /usage               — usage statistics for all models`);
+  console.log(`   GET  /usage/:modelId      — usage for a specific model`);
+  console.log(`   POST /v1/chat/completions  — direct API call with usage tracking`);
+  console.log(`   POST /v1/embeddings        — direct API call with usage tracking`);
   console.log(`\n   🌐 UI available at http://localhost:${PORT}/\n`);
 });
 

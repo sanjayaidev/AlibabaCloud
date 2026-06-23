@@ -1,15 +1,34 @@
 # Alibaba Cloud Model Studio Proxy
 
-A proxy server that provides access to Alibaba Cloud's Model Studio (DashScope) models with free trial quota support.
+A proxy server that provides access to Alibaba Cloud's Model Studio (DashScope) models with free trial quota support and real-time usage tracking.
 
 ## Features
 
 - ✅ Full catalogue of Alibaba Cloud models with free trial quota
-- ✅ Proxy to the compatible-mode API endpoint
+- ✅ Direct API integration with Alibaba Cloud (no simulation)
+- ✅ Per-model usage tracking (requests, tokens in/out, errors)
 - ✅ Server-side API key management (no client exposure)
 - ✅ Health checks and model listing endpoints
 - ✅ Support for chat and embedding models
 - ✅ Beautiful web UI for testing models
+
+## Usage Tracking
+
+The proxy tracks actual API usage per model:
+
+- **Total Requests**: Number of successful API calls
+- **Input Tokens**: Total prompt tokens consumed
+- **Output Tokens**: Total completion tokens generated
+- **Total Tokens**: Combined input + output tokens
+- **Errors**: Number of failed requests
+- **Last Used**: Timestamp of most recent request
+
+### Endpoints
+
+- `GET /usage` - Get usage statistics for all models
+- `GET /usage/:modelId` - Get usage for a specific model
+
+Usage data is stored in-memory (for production, replace with Redis/PostgreSQL).
 
 ## Free Trial Models
 
@@ -77,3 +96,40 @@ npm start
 
 # Or with auto-reload for development
 npm run dev
+```
+
+## API Examples
+
+### Chat Completions
+
+```bash
+curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen3-max",
+    "messages": [
+      {"role": "user", "content": "Hello!"}
+    ]
+  }'
+```
+
+### Get Usage Statistics
+
+```bash
+# All models
+curl http://localhost:3000/usage
+
+# Specific model
+curl http://localhost:3000/usage/qwen3-max
+```
+
+### Embeddings
+
+```bash
+curl -X POST http://localhost:3000/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "text-embedding-v2",
+    "input": "Hello world"
+  }'
+```
