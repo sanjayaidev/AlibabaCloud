@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quota Relay — Model Studio Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14100d;
+    --surface: #1c1612;
+    --surface-2: #241c17;
+    --border: #36291f;
+    --border-soft: #2a201a;
+    --text: #f2e9d8;
+    --text-muted: #a3927e;
+    --text-dim: #6e6052;
+    --jade: #19b888;
+    --jade-dim: #143329;
+    --seal: #b3271d;
+    --seal-deep: #7a1b14;
+    --radius: 10px;
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    height: 100vh;
+    overflow: hidden;
+  }
+  ::selection { background: var(--seal-deep); color: var(--text); }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  :focus-visible {
+    outline: 2px solid var(--jade);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    height: 100vh;
+  }
+
+  /* ── Top bar ───────────────────────────────────────────────── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface);
+  }
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.01em;
+  }
+  .wordmark .mark {
+    width: 20px; height: 20px;
+    background: var(--seal);
+    border-radius: 3px;
+    transform: rotate(-6deg);
+    display: inline-block;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.25) inset;
+  }
+  .topbar .sep { width: 1px; height: 18px; background: var(--border); }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text-dim);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  .dot.ok { background: var(--jade); box-shadow: 0 0 8px 0 var(--jade); }
+  .dot.bad { background: var(--seal); box-shadow: 0 0 8px 0 var(--seal); }
+  .topbar .region {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  /* ── Shell ─────────────────────────────────────────────────── */
+  .shell {
+    display: grid;
+    grid-template-columns: 290px 1fr;
+    min-height: 0;
+  }
+
+  /* ── Sidebar ───────────────────────────────────────────────── */
+  .sidebar {
+    border-right: 1px solid var(--border-soft);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sidebar-controls {
+    padding: 14px 14px 10px;
+    border-bottom: 1px solid var(--border-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .search-input {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    outline: none;
+  }
+  .search-input::placeholder { color: var(--text-dim); }
+  .search-input:focus { border-color: var(--jade); }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .switch {
+    position: relative; width: 34px; height: 19px;
+    border-radius: 999px; background: var(--border);
+    cursor: pointer; flex-shrink: 0; border: none; padding: 0;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--text-dim);
+  }
+  .switch.on { background: var(--jade-dim); }
+  .switch.on::after { background: var(--jade); left: 17px; }
+
+  .model-list {
+    overflow-y: auto;
+    flex: 1;
+    padding: 6px 0 14px;
+  }
+  .category-group { margin-top: 14px; }
+  .category-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-dim);
+    padding: 0 14px 6px;
+  }
+  .model-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    padding: 7px 14px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+  }
+  .model-item:hover { background: var(--surface-2); color: var(--text); }
+  .model-item.active {
+    background: var(--surface-2);
+    color: var(--text);
+    border-left-color: var(--jade);
+  }
+  .model-item .id { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #ffe9e3;
+    background: var(--seal);
+    padding: 2px 5px;
+    border-radius: 2px;
+    transform: rotate(-6deg);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.3) inset, 0 1px 0 rgba(0,0,0,.4);
+    flex-shrink: 0;
+  }
+
+  .empty-models {
+    padding: 30px 16px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+    text-align: center;
+  }
+
+  /* ── Main panel ────────────────────────────────────────────── */
+  .main {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-height: 0;
+  }
+
+  .model-strip {
+    border-bottom: 1px solid var(--border-soft);
+    padding: 12px 22px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .model-strip .name {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .model-strip .meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .model-strip .desc {
+    width: 100%;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .placeholder-pane, .no-model-pane {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; height: 100%;
+    color: var(--text-dim);
+    text-align: center;
+    padding: 40px;
+  }
+  .placeholder-pane .stamp, .no-model-pane .stamp { transform: rotate(0deg); }
+  .placeholder-pane h2, .no-model-pane h2 {
+    font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--text-muted); margin: 0;
+  }
+  .placeholder-pane p, .no-model-pane p { max-width: 360px; font-size: 13px; line-height: 1.6; margin: 0; }
+
+  /* Chat */
+  .thread {
+    overflow-y: auto;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .msg { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.assistant { align-self: flex-start; }
+  .msg .role {
+    font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--text-dim);
+  }
+  .msg .bubble {
+    padding: 10px 13px;
+    border-radius: var(--radius);
+    font-size: 13.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user .bubble { background: var(--surface-2); border: 1px solid var(--border); }
+  .msg.assistant .bubble { background: transparent; border: 1px solid var(--border-soft); }
+  .msg.error .bubble { border-color: var(--seal-deep); color: #ffd9d3; background: rgba(179,39,29,0.08); }
+  .msg .bubble.streaming::after {
+    content: '▍';
+    color: var(--jade);
+    animation: blink 1s step-start infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .composer {
+    border-top: 1px solid var(--border-soft);
+    padding: 14px 22px 18px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .composer textarea {
+    flex: 1;
+    resize: none;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    outline: none;
+    min-height: 42px;
+    max-height: 160px;
+  }
+  .composer textarea:focus { border-color: var(--jade); }
+  .composer textarea:disabled { opacity: 0.5; }
+  .send-btn {
+    background: var(--jade);
+    color: #07241a;
+    border: none;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 11px 18px;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .send-btn:hover { filter: brightness(1.08); }
+  .send-btn:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
+
+  .composer-note {
+    border-top: 1px solid var(--border-soft);
+    padding: 14px 22px 18px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .composer-note strong { color: var(--text); }
+
+  /* Embedding tester */
+  .embed-pane {
+    padding: 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .embed-pane textarea {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    padding: 12px;
+    border-radius: var(--radius);
+    min-height: 110px;
+    outline: none;
+  }
+  .embed-pane textarea:focus { border-color: var(--jade); }
+  .embed-row { display: flex; gap: 10px; align-items: center; }
+  .embed-result {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .embed-result .dims { color: var(--jade); font-weight: 600; }
+
+  @media (max-width: 760px) {
+    .shell { grid-template-columns: 1fr; grid-template-rows: 38vh 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border-soft); }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div class="wordmark"><span class="mark"></span> Quota Relay</div>
+    <div class="sep"></div>
+    <div class="status-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking server…</span></div>
+    <div class="region" id="regionLabel"></div>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-controls">
+        <input class="search-input" id="searchInput" type="text" placeholder="Search models…" autocomplete="off" />
+        <div class="toggle-row">
+          <span>Free models only</span>
+          <button class="switch on" id="freeOnlyToggle" role="switch" aria-checked="true" aria-label="Show only models with free quota"></button>
+        </div>
+      </div>
+      <nav class="model-list" id="modelList"></nav>
+    </aside>
+
+    <main class="main" id="mainPanel">
+      <!-- filled by JS -->
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+  const CATEGORY_LABELS = {
+    chat: 'Chat / Text',
+    reasoning: 'Reasoning',
+    vision: 'Vision',
+    omni: 'Omni (text + image + audio)',
+    realtime: 'Realtime (websocket)',
+    coder: 'Code',
+    image: 'Image generation',
+    'audio-tts': 'Speech synthesis',
+    'audio-asr': 'Speech recognition',
+    embedding: 'Embeddings',
+  };
+  const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS);
+
+  const STORAGE_KEY = 'quota-relay:state';
+
+  /** @type {{models: any[], selectedId: string|null, freeOnly: boolean, search: string, histories: Record<string, any[]>}} */
+  const state = {
+    models: [],
+    selectedId: null,
+    freeOnly: true,
+    search: '',
+    histories: {},
+  };
+
+  function loadPersisted() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      state.selectedId = saved.selectedId || null;
+      state.freeOnly = saved.freeOnly !== false;
+      state.histories = saved.histories || {};
+    } catch (_) { /* ignore corrupt storage */ }
+  }
+
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        selectedId: state.selectedId,
+        freeOnly: state.freeOnly,
+        histories: state.histories,
+      }));
+    } catch (_) { /* storage full or unavailable — chat still works, just won't persist */ }
+  }
+
+  const el = {
+    healthDot: document.getElementById('healthDot'),
+    healthLabel: document.getElementById('healthLabel'),
+    regionLabel: document.getElementById('regionLabel'),
+    searchInput: document.getElementById('searchInput'),
+    freeOnlyToggle: document.getElementById('freeOnlyToggle'),
+    modelList: document.getElementById('modelList'),
+    mainPanel: document.getElementById('mainPanel'),
+  };
+
+  // ── Boot ──────────────────────────────────────────────────────
+  loadPersisted();
+  el.searchInput.value = state.search;
+  setToggle(state.freeOnly);
+  renderMainEmpty('Loading models…');
+
+  fetch('/health').then(r => r.json()).then(data => {
+    el.healthDot.className = 'dot ' + (data.apiKeyConfigured ? 'ok' : 'bad');
+    el.healthLabel.textContent = data.apiKeyConfigured ? 'server ready' : 'no API key configured';
+  }).catch(() => {
+    el.healthDot.className = 'dot bad';
+    el.healthLabel.textContent = 'server unreachable';
+  });
+
+  fetch('/').then(r => r.json()).then(data => {
+    el.regionLabel.textContent = data.region || '';
+  }).catch(() => {});
+
+  fetch('/models').then(r => r.json()).then(data => {
+    state.models = data.models || [];
+    if (state.selectedId && !state.models.some(m => m.id === state.selectedId)) {
+      state.selectedId = null;
+    }
+    renderSidebar();
+    renderMain();
+  }).catch(() => {
+    renderMainEmpty('Could not load the model list. Check that the server is running and reachable.');
+  });
+
+  // ── Sidebar ───────────────────────────────────────────────────
+  el.searchInput.addEventListener('input', (e) => {
+    state.search = e.target.value.trim().toLowerCase();
+    renderSidebar();
+  });
+
+  el.freeOnlyToggle.addEventListener('click', () => {
+    state.freeOnly = !state.freeOnly;
+    setToggle(state.freeOnly);
+    persist();
+    renderSidebar();
+  });
+
+  function setToggle(on) {
+    el.freeOnlyToggle.classList.toggle('on', on);
+    el.freeOnlyToggle.setAttribute('aria-checked', String(on));
+  }
+
+  function filteredModels() {
+    return state.models.filter(m => {
+      if (state.freeOnly && !m.freeQuota) return false;
+      if (state.search) {
+        const haystack = (m.id + ' ' + (m.name || '')).toLowerCase();
+        if (!haystack.includes(state.search)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderSidebar() {
+    const list = filteredModels();
+    el.modelList.innerHTML = '';
+
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-models';
+      empty.textContent = state.search
+        ? 'No models match that search.'
+        : 'No free-quota models found. Turn off "Free models only" to see everything.';
+      el.modelList.appendChild(empty);
+      return;
+    }
+
+    for (const cat of CATEGORY_ORDER) {
+      const inCat = list.filter(m => m.category === cat);
+      if (inCat.length === 0) continue;
+
+      const group = document.createElement('div');
+      group.className = 'category-group';
+
+      const label = document.createElement('div');
+      label.className = 'category-label';
+      label.textContent = CATEGORY_LABELS[cat] || cat;
+      group.appendChild(label);
+
+      for (const m of inCat) {
+        const item = document.createElement('button');
+        item.className = 'model-item' + (m.id === state.selectedId ? ' active' : '');
+        item.type = 'button';
+
+        const idSpan = document.createElement('span');
+        idSpan.className = 'id';
+        idSpan.textContent = m.id;
+        item.appendChild(idSpan);
+
+        if (m.freeQuota) {
+          const stamp = document.createElement('span');
+          stamp.className = 'stamp';
+          stamp.textContent = 'FREE';
+          item.appendChild(stamp);
+        }
+
+        item.addEventListener('click', () => selectModel(m.id));
+        group.appendChild(item);
+      }
+
+      el.modelList.appendChild(group);
+    }
+
+    // also catch any category not in our known order list
+    const known = new Set(CATEGORY_ORDER);
+    const leftovers = list.filter(m => !known.has(m.category));
+    if (leftovers.length) {
+      const group = document.createElement('div');
+      group.className = 'category-group';
+      const label = document.createElement('div');
+      label.className = 'category-label';
+      label.textContent = 'Other';
+      group.appendChild(label);
+      for (const m of leftovers) {
+        const item = document.createElement('button');
+        item.className = 'model-item' + (m.id === state.selectedId ? ' active' : '');
+        item.type = 'button';
+        item.textContent = m.id;
+        item.addEventListener('click', () => selectModel(m.id));
+        group.appendChild(item);
+      }
+      el.modelList.appendChild(group);
+    }
+  }
+
+  function selectModel(id) {
+    state.selectedId = id;
+    persist();
+    renderSidebar();
+    renderMain();
+  }
+
+  // ── Main panel ────────────────────────────────────────────────
+  function renderMainEmpty(message) {
+    el.mainPanel.innerHTML = '';
+    const pane = document.createElement('div');
+    pane.className = 'no-model-pane';
+    const h2 = document.createElement('h2');
+    h2.textContent = message;
+    pane.appendChild(h2);
+    el.mainPanel.appendChild(pane);
+  }
+
+  function getSelectedModel() {
+    return state.models.find(m => m.id === state.selectedId) || null;
+  }
+
+  function renderMain() {
+    const model = getSelectedModel();
+    el.mainPanel.innerHTML = '';
+
+    if (!model) {
+      const pane = document.createElement('div');
+      pane.className = 'no-model-pane';
+      pane.innerHTML = `
+        <span class="stamp" style="font-size:11px;padding:4px 8px;">FREE</span>
+        <h2>Pick a model on the left</h2>
+        <p>Models marked FREE don't touch a payment method — they draw from Alibaba Cloud's 90-day new-user quota.</p>
+      `;
+      el.mainPanel.appendChild(pane);
+      return;
+    }
+
+    // strip
+    const strip = document.createElement('div');
+    strip.className = 'model-strip';
+    strip.innerHTML = `
+      <span class="name">${escapeHtml(model.name || model.id)}</span>
+      <span class="meta">
+        <span>${escapeHtml(model.id)}</span>
+        ${model.contextWindow ? `<span>${formatNum(model.contextWindow)} ctx</span>` : ''}
+        ${model.maxOutput ? `<span>${formatNum(model.maxOutput)} max out</span>` : ''}
+        <span>${model.freeQuota ? 'free quota' : 'no confirmed free quota'}</span>
+      </span>
+      ${model.description ? `<span class="desc">${escapeHtml(model.description)}</span>` : ''}
+    `;
+    el.mainPanel.appendChild(strip);
+
+    if (model.apiType === 'embedding') {
+      renderEmbeddingPane(model);
+    } else if (model.apiType === 'chat' || !model.apiType) {
+      renderChatPane(model);
+    } else {
+      renderUnsupportedPane(model);
+    }
+  }
+
+  function renderUnsupportedPane(model) {
+    const wrap = document.createElement('div');
+    wrap.style.display = 'contents';
+
+    const pane = document.createElement('div');
+    pane.className = 'placeholder-pane';
+    const kind = model.apiType === 'realtime-ws' ? 'a WebSocket connection' : "DashScope's native task API";
+    pane.innerHTML = `
+      <h2>Not wired up yet</h2>
+      <p><strong>${escapeHtml(model.id)}</strong> needs ${kind}, not the plain chat-completions route this server currently proxies. Add a dedicated route in <code>index.js</code> to call it.</p>
+    `;
+    el.mainPanel.appendChild(pane);
+
+    const note = document.createElement('div');
+    note.className = 'composer-note';
+    note.innerHTML = `<strong>Why you can't chat with this one:</strong> ${escapeHtml(model.category)} models in this catalogue (image, TTS, ASR, realtime) are listed for reference, but only <code>chat</code> and <code>embedding</code> models currently work through this UI.`;
+    el.mainPanel.appendChild(note);
+  }
+
+  // ── Chat ──────────────────────────────────────────────────────
+  function renderChatPane(model) {
+    const thread = document.createElement('div');
+    thread.className = 'thread';
+    el.mainPanel.appendChild(thread);
+
+    const history = state.histories[model.id] || [];
+    for (const m of history) appendMessage(thread, m.role, m.content, false);
+    thread.scrollTop = thread.scrollHeight;
+
+    const composer = document.createElement('div');
+    composer.className = 'composer';
+    const textarea = document.createElement('textarea');
+    textarea.placeholder = 'Say something…  (Enter to send, Shift+Enter for a new line)';
+    const sendBtn = document.createElement('button');
+    sendBtn.className = 'send-btn';
+    sendBtn.textContent = 'Send';
+    composer.appendChild(textarea);
+    composer.appendChild(sendBtn);
+    el.mainPanel.appendChild(composer);
+
+    textarea.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        doSend();
+      }
+    });
+    sendBtn.addEventListener('click', doSend);
+
+    function doSend() {
+      const text = textarea.value.trim();
+      if (!text || sendBtn.disabled) return;
+      textarea.value = '';
+      sendChat(model.id, thread, text, sendBtn, textarea);
+    }
+  }
+
+  function appendMessage(thread, role, content, streaming) {
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + role;
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'role';
+    roleLabel.textContent = role;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble' + (streaming ? ' streaming' : '');
+    bubble.textContent = content;
+    msg.appendChild(roleLabel);
+    msg.appendChild(bubble);
+    thread.appendChild(msg);
+    thread.scrollTop = thread.scrollHeight;
+    return bubble;
+  }
+
+  function appendErrorMessage(thread, text) {
+    const msg = document.createElement('div');
+    msg.className = 'msg error';
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'role';
+    roleLabel.textContent = 'error';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+    msg.appendChild(roleLabel);
+    msg.appendChild(bubble);
+    thread.appendChild(msg);
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  async function sendChat(modelId, thread, userText, sendBtn, textarea) {
+    if (!state.histories[modelId]) state.histories[modelId] = [];
+    const history = state.histories[modelId];
+
+    history.push({ role: 'user', content: userText });
+    appendMessage(thread, 'user', userText, false);
+    persist();
+
+    sendBtn.disabled = true;
+    textarea.disabled = true;
+
+    const assistantBubble = appendMessage(thread, 'assistant', '', true);
+    let assistantText = '';
+
+    try {
+      const res = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: modelId,
+          messages: history,
+          stream: true,
+        }),
+      });
+
+      if (!res.ok || !res.body) {
+        const errBody = await safeJson(res);
+        throw new Error(describeError(res.status, errBody));
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop(); // keep the last (possibly incomplete) chunk
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const json = JSON.parse(payload);
+            const delta = json.choices?.[0]?.delta?.content
+              ?? json.choices?.[0]?.message?.content
+              ?? '';
+            if (delta) {
+              assistantText += delta;
+              assistantBubble.textContent = assistantText;
+              thread.scrollTop = thread.scrollHeight;
+            }
+          } catch (_) { /* skip unparsable chunk */ }
+        }
+      }
+    } catch (err) {
+      assistantBubble.classList.remove('streaming');
+      assistantBubble.parentElement.remove();
+      appendErrorMessage(thread, err.message || 'The request failed.');
+      sendBtn.disabled = false;
+      textarea.disabled = false;
+      textarea.focus();
+      return;
+    }
+
+    assistantBubble.classList.remove('streaming');
+    if (assistantText) {
+      history.push({ role: 'assistant', content: assistantText });
+      persist();
+    } else {
+      assistantBubble.parentElement.remove();
+      appendErrorMessage(thread, 'The model returned an empty response.');
+    }
+
+    sendBtn.disabled = false;
+    textarea.disabled = false;
+    textarea.focus();
+  }
+
+  async function safeJson(res) {
+    try { return await res.json(); } catch (_) { return null; }
+  }
+
+  function describeError(status, body) {
+    const detail = body?.error?.message || body?.error || body?.detail;
+    if (status === 404) return 'The server doesn\'t recognize this model id.';
+    if (status === 500) return detail || 'The server has no API key configured.';
+    if (status === 502) return detail || 'The server couldn\'t reach Alibaba Cloud. Try again in a moment.';
+    return detail || `Request failed with status ${status}.`;
+  }
+
+  // ── Embedding tester ──────────────────────────────────────────
+  function renderEmbeddingPane(model) {
+    const pane = document.createElement('div');
+    pane.className = 'embed-pane';
+
+    const textarea = document.createElement('textarea');
+    textarea.placeholder = 'Paste text to embed…';
+
+    const row = document.createElement('div');
+    row.className = 'embed-row';
+    const btn = document.createElement('button');
+    btn.className = 'send-btn';
+    btn.textContent = 'Generate embedding';
+    row.appendChild(btn);
+
+    const result = document.createElement('div');
+    result.className = 'embed-result';
+    result.textContent = 'No embedding generated yet.';
+
+    pane.appendChild(textarea);
+    pane.appendChild(row);
+    pane.appendChild(result);
+    el.mainPanel.appendChild(pane);
+
+    btn.addEventListener('click', async () => {
+      const text = textarea.value.trim();
+      if (!text) return;
+      btn.disabled = true;
+      result.textContent = 'Generating…';
+      try {
+        const res = await fetch('/v1/embeddings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: model.id, input: text }),
+        });
+        const body = await safeJson(res);
+        if (!res.ok) throw new Error(describeError(res.status, body));
+        const vec = body?.data?.[0]?.embedding || [];
+        const preview = vec.slice(0, 8).map(n => n.toFixed(5)).join(', ');
+        result.innerHTML = `<span class="dims">${vec.length} dimensions</span>\n[${escapeHtml(preview)}, …]`;
+      } catch (err) {
+        result.textContent = err.message || 'Request failed.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // ── Utils ─────────────────────────────────────────────────────
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function formatNum(n) {
+    if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'K';
+    return String(n);
+  }
+})();
+</script>
+</body>
+</html>
