@@ -70,6 +70,7 @@
     background: var(--surface);
     flex-shrink: 0;
     z-index: 10;
+    flex-wrap: wrap;
   }
   .logo {
     display: flex;
@@ -104,16 +105,35 @@
   }
   .dot.ok { background: var(--jade); box-shadow: 0 0 12px var(--jade-glow); }
   .dot.bad { background: var(--red); box-shadow: 0 0 12px rgba(239,68,68,0.3); }
-  .topbar .region {
+
+  .topbar .region-selector {
     margin-left: auto;
-    font-family: var(--font-mono);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar .region-selector select {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-family: var(--font-body);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .topbar .region-selector select:focus { border-color: var(--jade); }
+  .topbar .region-selector select option { background: var(--surface); color: var(--text); }
+  .topbar .region-selector .region-label {
     font-size: 11px;
     color: var(--text-dim);
-    background: var(--surface-2);
-    padding: 4px 12px;
-    border-radius: 20px;
-    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
+
   .topbar .refresh-btn {
     background: var(--surface-2);
     border: 1px solid var(--border);
@@ -293,9 +313,99 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    max-width: 700px; width: 100%; max-height: 90vh;
+    display: flex; flex-direction: column;
+    box-shadow: var(--shadow);
+    animation: slideUp 0.25s ease;
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .modal-header .title { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+  .modal-header .close-btn {
+    background: none; border: none; color: var(--text-dim); font-size: 20px;
+    cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: all 0.2s;
+  }
+  .modal-header .close-btn:hover { color: var(--text); background: var(--surface-2); }
+  .modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .modal-body .model-id {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);
+    background: var(--surface-2); padding: 4px 12px; border-radius: 4px;
+    display: inline-block; margin-bottom: 12px;
+  }
+  .modal-body .model-desc {
+    font-size: 13px; color: var(--text-secondary); line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .modal-body .chat-messages {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px;
+    min-height: 120px; max-height: 300px; overflow-y: auto;
+    font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;
+  }
+  .modal-body .chat-messages .msg {
+    padding: 6px 0; border-bottom: 1px solid var(--border-soft); line-height: 1.5;
+  }
+  .modal-body .chat-messages .msg:last-child { border-bottom: none; }
+  .modal-body .chat-messages .msg.user { color: var(--jade); }
+  .modal-body .chat-messages .msg.assistant { color: var(--text); }
+  .modal-body .chat-messages .msg.error { color: var(--red); }
+  .modal-body .chat-messages .empty { color: var(--text-dim); text-align: center; padding: 20px 0; }
+  .modal-body textarea {
+    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font-body); font-size: 13px;
+    padding: 10px 12px; border-radius: var(--radius-sm); outline: none;
+    resize: vertical; min-height: 60px;
+  }
+  .modal-body textarea:focus { border-color: var(--jade); }
+  .modal-body .input-group { display: flex; gap: 10px; margin-top: 10px; }
+  .modal-body .send-btn {
+    background: var(--jade); color: #0d1a15; border: none;
+    font-family: var(--font-body); font-weight: 600; font-size: 13px;
+    padding: 10px 20px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+  }
+  .modal-body .send-btn:hover { filter: brightness(1.1); }
+  .modal-body .send-btn:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
+  .modal-body .streaming-indicator {
+    display: inline-block; width: 8px; height: 8px;
+    background: var(--jade); border-radius: 50%;
+    animation: pulse 1s ease-in-out infinite;
+    margin-left: 8px;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
   /* ── Responsive ── */
   @media (max-width: 768px) {
     .topbar { padding: 0 16px; gap: 10px; }
+    .topbar .region-selector { margin-left: 0; width: 100%; }
+    .topbar .region-selector select { flex: 1; }
     .stats-bar { grid-template-columns: repeat(3, 1fr); padding: 10px 16px; gap: 8px; }
     .stat-card { padding: 8px 12px; }
     .stat-card .number { font-size: 18px; }
@@ -304,10 +414,11 @@
     .table-wrap { padding: 0 12px 8px; }
     .table-wrap table { font-size: 12px; min-width: 500px; }
     .table-wrap thead th, .table-wrap tbody td { padding: 8px 8px; }
+    .modal { max-width: 95%; }
   }
   @media (max-width: 480px) {
     .stats-bar { grid-template-columns: repeat(2, 1fr); }
-    .topbar .region { display: none; }
+    .topbar .sep { display: none; }
   }
 </style>
 </head>
@@ -319,7 +430,13 @@
     <div class="logo"><span class="mark"></span> Sanjay AI Hub</div>
     <div class="sep"></div>
     <div class="status-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking…</span></div>
-    <span class="region" id="regionLabel">US (Virginia)</span>
+    <div class="region-selector">
+      <span class="region-label">🌍 Region</span>
+      <select id="regionSelect">
+        <option value="us">US (Virginia)</option>
+        <option value="singapore">Singapore</option>
+      </select>
+    </div>
     <button class="refresh-btn" id="refreshBtn">⟳ Refresh</button>
   </header>
 
@@ -389,6 +506,30 @@
   </div>
 </div>
 
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="title"><span class="icon" id="modalIcon">💬</span> <span id="modalTitle">Test Model</span></div>
+      <button class="close-btn" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="model-id" id="modalModelId">model-id</div>
+      <div class="model-desc" id="modalDesc">Model description</div>
+      <div id="modalContent">
+        <div class="chat-messages" id="chatMessages">
+          <div class="empty">Start a conversation…</div>
+        </div>
+        <textarea id="chatInput" placeholder="Type your message… (Enter to send)" rows="3"></textarea>
+        <div class="input-group">
+          <button class="send-btn" id="chatSend">Send</button>
+          <button class="send-btn" style="background:var(--surface-2);color:var(--text-muted);" id="chatClear">Clear</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── State ─────────────────────────────────────────────────────────────────
 const state = {
@@ -398,6 +539,10 @@ const state = {
   search: '',
   sortKey: 'id',
   sortAsc: true,
+  currentRegion: localStorage.getItem('selectedRegion') || 'us',
+  currentModel: null,
+  chatHistory: [],
+  isStreaming: false,
 };
 
 const $ = (s) => document.querySelector(s);
@@ -406,7 +551,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const dom = {
   healthDot:     $('#healthDot'),
   healthLabel:   $('#healthLabel'),
-  regionLabel:   $('#regionLabel'),
+  regionSelect:  $('#regionSelect'),
   refreshBtn:    $('#refreshBtn'),
   searchInput:   $('#searchInput'),
   chips:         $('#chips'),
@@ -423,6 +568,17 @@ const dom = {
   countAudio:    $('#countAudio'),
   countImage:    $('#countImage'),
   countVideo:    $('#countVideo'),
+  modalOverlay:  $('#modalOverlay'),
+  modalClose:    $('#modalClose'),
+  modalIcon:     $('#modalIcon'),
+  modalTitle:    $('#modalTitle'),
+  modalModelId:  $('#modalModelId'),
+  modalDesc:     $('#modalDesc'),
+  modalContent:  $('#modalContent'),
+  chatMessages:  $('#chatMessages'),
+  chatInput:     $('#chatInput'),
+  chatSend:      $('#chatSend'),
+  chatClear:     $('#chatClear'),
 };
 
 // ── Category Config ──────────────────────────────────────────────────────
@@ -445,20 +601,24 @@ function getCategoryMeta(type) {
 
 // ── Load Models ──────────────────────────────────────────────────────────
 async function loadModels() {
+  const region = state.currentRegion;
+  
   dom.tableBody.innerHTML = `<tr><td colspan="5">
     <div class="empty-state">
       <div class="icon"><span class="spinner" style="width:32px;height:32px;border-width:3px;margin:0 auto 12px;display:block;"></span></div>
-      <h3>Loading models…</h3>
+      <h3>Loading models for ${region}…</h3>
       <p>Fetching model catalogue from your backend.</p>
     </div>
   </td></tr>`;
 
   try {
-    const res = await fetch('/models');
+    const res = await fetch(`/models?region=${region}`, {
+      headers: { 'X-Region': region }
+    });
     if (!res.ok) throw new Error(`/models returned ${res.status}`);
     const data = await res.json();
-    const list = Array.isArray(data) ? data : (data.models || []);
-    if (!list.length) throw new Error('No models returned');
+    const list = data.models || [];
+    if (!list.length) throw new Error('No models available in this region');
 
     state.models = list.map(m => ({
       id: m.id || m.modelId || String(m),
@@ -574,8 +734,8 @@ function renderTable() {
       <td><span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">${m.contextWindow}</span></td>
       <td><span style="color:var(--jade);">● Available</span></td>
       <td style="text-align:right;">
-        <button class="action-btn primary" data-id="${escHtml(m.id)}">
-          <span class="icon">${meta.icon}</span> Use
+        <button class="action-btn primary test-btn" data-id="${escHtml(m.id)}">
+          <span class="icon">▶</span> Test
         </button>
       </td>
     </tr>`;
@@ -591,15 +751,157 @@ function renderTable() {
     });
   });
 
-  dom.tableBody.querySelectorAll('.action-btn[data-id]').forEach(el => {
+  dom.tableBody.querySelectorAll('.test-btn').forEach(el => {
     el.addEventListener('click', () => {
       const model = state.models.find(m => m.id === el.dataset.id);
-      if (model) {
-        alert(`Model: ${model.id}\nCategory: ${model.category}\nDescription: ${model.description || 'No description available'}\n\nTo use this model, call:\nPOST /v1/chat/completions\n{ "model": "${model.id}", "messages": [...] }`);
-      }
+      if (model) openModal(model);
     });
   });
 }
+
+// ── Modal ──────────────────────────────────────────────────────────────────
+function openModal(model) {
+  state.currentModel = model;
+  state.chatHistory = [];
+  
+  const meta = getCategoryMeta(model.category);
+  dom.modalIcon.textContent = meta.icon;
+  dom.modalTitle.textContent = `Test ${meta.label} Model`;
+  dom.modalModelId.textContent = `Model: ${model.id} (${state.currentRegion})`;
+  dom.modalDesc.textContent = model.description || 'No description available.';
+  
+  // Reset chat
+  dom.chatMessages.innerHTML = '<div class="empty">Start a conversation…</div>';
+  dom.chatInput.value = '';
+  dom.chatSend.disabled = false;
+  dom.chatSend.textContent = 'Send';
+  state.isStreaming = false;
+  
+  dom.modalOverlay.classList.add('active');
+  dom.chatInput.focus();
+}
+
+function addMessage(role, text) {
+  const empty = dom.chatMessages.querySelector('.empty');
+  if (empty) empty.remove();
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.textContent = (role === 'user' ? '🧑 ' : role === 'assistant' ? '🤖 ' : '⚠️ ') + text;
+  dom.chatMessages.appendChild(div);
+  dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+  return div;
+}
+
+async function sendMessage() {
+  const text = dom.chatInput.value.trim();
+  if (!text || state.isStreaming) return;
+  
+  dom.chatInput.value = '';
+  addMessage('user', text);
+  state.chatHistory.push({ role: 'user', content: text });
+  
+  dom.chatSend.disabled = true;
+  dom.chatSend.textContent = '…';
+  state.isStreaming = true;
+  
+  const respDiv = addMessage('assistant', '');
+  let fullText = '';
+  
+  try {
+    const region = state.currentRegion;
+    const res = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Region': region,
+      },
+      body: JSON.stringify({
+        model: state.currentModel.id,
+        messages: state.chatHistory,
+        stream: true,
+      }),
+    });
+    
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`${res.status} — ${errText}`);
+    }
+    if (!res.body) throw new Error('No response body');
+    
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop();
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (payload === '[DONE]') continue;
+        try {
+          const json = JSON.parse(payload);
+          const delta = json.choices?.[0]?.delta?.content || '';
+          if (delta) {
+            fullText += delta;
+            respDiv.textContent = '🤖 ' + fullText;
+            dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+          }
+        } catch (_) {}
+      }
+    }
+    
+    if (!fullText) {
+      respDiv.textContent = '🤖 (empty response)';
+    } else {
+      state.chatHistory.push({ role: 'assistant', content: fullText });
+    }
+  } catch (err) {
+    respDiv.className = 'msg error';
+    respDiv.textContent = '⚠️ ' + err.message;
+  }
+  
+  dom.chatSend.disabled = false;
+  dom.chatSend.textContent = 'Send';
+  state.isStreaming = false;
+  dom.chatInput.focus();
+}
+
+// ── Modal Events ─────────────────────────────────────────────────────────
+dom.modalClose.addEventListener('click', () => {
+  dom.modalOverlay.classList.remove('active');
+});
+
+dom.modalOverlay.addEventListener('click', (e) => {
+  if (e.target === dom.modalOverlay) dom.modalOverlay.classList.remove('active');
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') dom.modalOverlay.classList.remove('active');
+  if (e.key === 'Enter' && !e.shiftKey && dom.modalOverlay.classList.contains('active')) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+dom.chatSend.addEventListener('click', sendMessage);
+dom.chatClear.addEventListener('click', () => {
+  dom.chatMessages.innerHTML = '<div class="empty">Start a conversation…</div>';
+  state.chatHistory = [];
+});
+
+// ── Region Change ────────────────────────────────────────────────────────
+dom.regionSelect.addEventListener('change', async (e) => {
+  const region = e.target.value;
+  state.currentRegion = region;
+  localStorage.setItem('selectedRegion', region);
+  await loadModels();
+  await checkHealth();
+});
 
 // ── Filter Events ────────────────────────────────────────────────────────
 dom.chips.addEventListener('click', e => {
@@ -639,13 +941,15 @@ dom.refreshBtn.addEventListener('click', () => {
 
 // ── Health Check ─────────────────────────────────────────────────────────
 async function checkHealth() {
+  const region = state.currentRegion;
   try {
-    const res = await fetch('/health');
+    const res = await fetch(`/health?region=${region}`, {
+      headers: { 'X-Region': region }
+    });
     const data = await res.json();
     const ok = data.apiKeyConfigured ?? data.status === 'ok';
     dom.healthDot.className = 'dot ' + (ok ? 'ok' : 'bad');
-    dom.healthLabel.textContent = ok ? 'server ready' : 'no API key';
-    if (data.region) dom.regionLabel.textContent = data.region;
+    dom.healthLabel.textContent = ok ? `ready (${data.region || region})` : 'no API key';
   } catch (_) {
     dom.healthDot.className = 'dot bad';
     dom.healthLabel.textContent = 'unreachable';
@@ -653,6 +957,7 @@ async function checkHealth() {
 }
 
 // ── Init ─────────────────────────────────────────────────────────────────
+dom.regionSelect.value = state.currentRegion;
 loadModels();
 checkHealth();
 setInterval(checkHealth, 30000);
