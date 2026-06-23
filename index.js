@@ -175,11 +175,17 @@ app.post("/v1/chat/completions", async (req, res) => {
   const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
   console.log(`➜ chat  model=${model}  stream=${stream}`);
 
+  // Special handling for qwen3-14b
+  let payload = { model, messages, stream, ...options };
+  if (model === 'qwen3-14b') {
+    payload.enable_thinking = false;
+  }
+
   try {
     const upstreamRes = await fetch(url, {
       method: "POST",
       headers: aliHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ model, messages, stream, ...options }),
+      body: JSON.stringify(payload),
     });
 
     if (stream) {
@@ -210,10 +216,25 @@ app.post("/v1/chat/completions", async (req, res) => {
     }
 
     const data = await upstreamRes.json();
+    
+    // Handle non-200 responses
     if (!upstreamRes.ok) {
       recordError(model);
       console.error(`❌ upstream ${upstreamRes.status}:`, data);
       return res.status(upstreamRes.status).json(data);
+    }
+
+    // FIX: Handle empty response content
+    if (data.choices && data.choices.length > 0) {
+      const choice = data.choices[0];
+      const message = choice.message || {};
+      
+      // If content is null or undefined, provide a fallback
+      if (message.content === null || message.content === undefined) {
+        message.content = "(Model returned empty response)";
+        choice.message = message;
+        data.choices[0] = choice;
+      }
     }
 
     const usage = data.usage || {};
@@ -274,7 +295,7 @@ app.post("/v1/embeddings", async (req, res) => {
 app.post("/v1/images/generations", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const { model = "wan2.5-t2i-preview", prompt, n = 1, size = "1024*1024" } = req.body;
+  const { model = "wan2.5-t2i-preview", prompt, n = 1, size } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
   const modelInfo = getModelById(model);
@@ -284,47 +305,123 @@ app.post("/v1/images/generations", async (req, res) => {
     });
   }
 
-  const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
-  console.log(`➜ image gen  model=${model}  size=${size}`);
+  // Determine the correct endpoint and payload based on model type
+  const isQwenImage = model.startsWith('qwen-image');
+  const isWan26 = model === 'wan2.6-t2i';
+  const isWan25 = model.includes('wan2.5') || model.includes('wan2.2') || model.includes('wan2.1');
+
+  let url, payload;
+
+  if (isQwenImage || isWan26) {
+    // Synchronous endpoint for Qwen-Image and Wan2.6
+    url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
+    
+    // Determine size based on model
+    let imageSize = size || '1024*1024';
+    if (model === 'qwen-image' || model === 'qwen-image-plus' || model === 'qwen-image-plus-2026-01-09') {
+      imageSize = size || '1664*928';
+    }
+    if (model.includes('qwen-image-max')) {
+      imageSize = size || '1664*928';
+    }
+    if (model.includes('qwen-image-2.0')) {
+      imageSize = size || '2048*2048';
+    }
+
+    payload = {
+      model,
+      input: {
+        messages: [
+          {
+            role: 'user',
+            content: [{ text: prompt }]
+          }
+        ]
+      },
+      parameters: {
+        negative_prompt: 'Low resolution, low quality, distorted, blurry',
+        prompt_extend: true,
+        watermark: false,
+        size: imageSize,
+        n: parseInt(n) || 1,
+      }
+    };
+
+    // Wan2.6 uses different parameter names
+    if (isWan26) {
+      payload.parameters = {
+        prompt_extend: true,
+        watermark: false,
+        n: parseInt(n) || 1,
+        size: imageSize,
+      };
+    }
+
+  } else if (isWan25) {
+    // Asynchronous endpoint for Wan2.5 and earlier
+    url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
+    payload = {
+      model,
+      input: { prompt },
+      parameters: {
+        size: size || '1280*1280',
+        n: parseInt(n) || 1,
+        prompt_extend: true,
+        watermark: false,
+      }
+    };
+  } else {
+    return res.status(400).json({ error: `Unsupported vision model: ${model}` });
+  }
+
+  console.log(`➜ image gen  model=${model}  url=${url}`);
 
   try {
-    const submitRes = await fetch(url, {
-      method: "POST",
-      headers: aliHeaders({
-        "Content-Type": "application/json",
-        "X-DashScope-Async": "enable",
-      }),
-      body: JSON.stringify({
-        model,
-        input: { prompt },
-        parameters: { size, n },
-      }),
+    const headers = aliHeaders({ 'Content-Type': 'application/json' });
+    if (isWan25) {
+      headers['X-DashScope-Async'] = 'enable';
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
     });
 
-    const submitData = await submitRes.json();
-    if (!submitRes.ok) {
+    const data = await response.json();
+
+    if (!response.ok) {
       recordError(model);
-      console.error(`❌ image submit ${submitRes.status}:`, submitData);
-      return res.status(submitRes.status).json(submitData);
+      console.error(`❌ image submit ${response.status}:`, data);
+      return res.status(response.status).json(data);
     }
 
-    const taskId = submitData.output?.task_id;
-    if (!taskId) {
-      recordError(model);
-      return res.status(502).json({ error: "No task_id in response", raw: submitData });
+    // Handle async response (Wan2.5)
+    if (data.output && data.output.task_id) {
+      // Return task_id for async polling
+      return res.json({ 
+        task_id: data.output.task_id, 
+        status: 'PENDING',
+        ...data 
+      });
     }
 
-    // Poll for result (max 60 seconds)
-    const result = await pollTask(taskId);
-    if (result.error) {
-      recordError(model);
-      return res.status(500).json(result);
+    // Handle sync response (Qwen-Image, Wan2.6)
+    if (data.output && data.output.choices) {
+      const images = data.output.choices.map((choice) => ({
+        url: choice.message?.content?.[0]?.image || null,
+      })).filter(img => img.url);
+      
+      updateUsage(model, 0, 0);
+      console.log(`✓ image gen ok  count=${images.length}`);
+      return res.json({ 
+        created: Math.floor(Date.now() / 1000), 
+        data: images 
+      });
     }
 
-    const images = (result.output?.results || []).map((r) => ({ url: r.url }));
-    updateUsage(model, 0, 0);
-    console.log(`✓ image gen ok  count=${images.length}`);
-    res.json({ created: Math.floor(Date.now() / 1000), data: images });
+    recordError(model);
+    return res.status(502).json({ error: 'Unexpected response format', raw: data });
   } catch (err) {
     recordError(model);
     console.error("❌ image gen error:", err.message);
@@ -333,26 +430,39 @@ app.post("/v1/images/generations", async (req, res) => {
 });
 
 // ── Poll task ────────────────────────────────────────────────────────────────
-async function pollTask(taskId, maxAttempts = 30, intervalMs = 2000) {
-  for (let i = 0; i < maxAttempts; i++) {
-    await new Promise((r) => setTimeout(r, intervalMs));
-    try {
-      const pollRes = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, { 
-        headers: aliHeaders() 
-      });
-      const pollData = await pollRes.json();
-      const status = pollData.output?.task_status;
+app.get("/v1/images/task/:taskId", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
 
-      console.log(`  poll[${i + 1}]  status=${status}`);
+  const { taskId } = req.params;
 
-      if (status === "SUCCEEDED") return pollData;
-      if (status === "FAILED") return { error: pollData.output?.message || "Task failed", raw: pollData };
-    } catch (err) {
-      console.error(`poll[${i + 1}] error:`, err.message);
+  try {
+    const response = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, {
+      headers: aliHeaders()
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json(data);
     }
+
+    const status = data.output?.task_status;
+    const results = data.output?.results || [];
+
+    if (status === 'SUCCEEDED' && results.length > 0) {
+      const images = results.map((r) => ({ url: r.url }));
+      return res.json({ 
+        status: 'SUCCEEDED', 
+        data: images,
+        ...data 
+      });
+    }
+
+    res.json({ status: status || 'PENDING', ...data });
+  } catch (err) {
+    console.error("❌ poll error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
-  return { error: `Timed out after ${maxAttempts} polls`, task_id: taskId };
-}
+});
 
 // ── 404 catch-all ────────────────────────────────────────────────────────────
 app.use((req, res) => {
@@ -384,6 +494,7 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`   POST /v1/chat/completions   (streaming ✓)`);
   console.log(`   POST /v1/embeddings`);
   console.log(`   POST /v1/images/generations`);
+  console.log(`   GET  /v1/images/task/:taskId`);
   console.log(`\n   ${getAllModels().length} verified working models loaded\n`);
 });
 
