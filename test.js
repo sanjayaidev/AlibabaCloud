@@ -1,18 +1,47 @@
 // test.js
 // Model tester for Alibaba Cloud Model Studio - Singapore Region
-// Tests only the previously failed models with correct endpoints
+// v2: fixes endpoint/payload bugs found in the first retest pass.
+//
+// Key fixes vs the original script:
+//   1. Vision models: try the SYNCHRONOUS multimodal-generation endpoint first
+//      (this is what qwen-image* used successfully). Only fall back to the
+//      async text2image/video endpoints if sync 404s/400s in a way that
+//      indicates "wrong endpoint" rather than "bad request".
+//   2. qwen-image / qwen-image-plus: use an allowed size (1328*1328) instead
+//      of the invalid 1024*1024.
+//   3. qwen-image-edit* / qwen-vl-ocr*: these require real input image(s).
+//      We load LOCAL_IMAGE_PATH (default /root/logo.png), base64-encode it,
+//      and send it as a data URL so the "0 image items" / role error goes away.
+//   4. qwen-plus-2025-07-14: log the raw response body when status is 200
+//      but choices is missing/empty, so we can see what's actually wrong
+//      instead of just calling it "Unknown error".
+//   5. Embeddings/rerank: try the native DashScope endpoint
+//      (/api/v1/services/embeddings/text-embedding/text-embedding) as a
+//      fallback when the OpenAI-compatible endpoint 404s, since "Unsupported
+//      model for OpenAI compatibility mode" means that mode genuinely doesn't
+//      support the model, not that our call was malformed.
+//   6. qvq-max: same fallback pattern - try native DashScope chat endpoint
+//      if the OpenAI-compatible one rejects HTTP calls for this model.
+//
+// Models that are skipped on purpose (not bugs, just out of scope for an
+// HTTP-only smoke test) are left as-is: realtime (WebSocket-only) and
+// TTS/ASR (require audio file upload or audio output handling).
 
 import fetch from 'node-fetch';
 import fs from 'fs';
+import path from 'path';
 
 // ── Configuration ──────────────────────────────────────────────────────────
 const API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyyyyyy';
 const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
 const BASE_URL = `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`;
+const LOCAL_IMAGE_PATH = process.env.TEST_IMAGE_PATH || '/root/logo.png';
+
+// Allowed sizes for qwen-image / qwen-image-plus per the API error message
+const QWEN_IMAGE_ALLOWED_SIZE = '1328*1328';
 
 // ── Previously Failed Models Only ──────────────────────────────────────────
 const FAILED_MODELS = {
-  // LLM Models that failed
   llm: [
     'qwen-vl-ocr-2025-11-20',
     'wan2.2-kf2v-flash',
@@ -22,7 +51,6 @@ const FAILED_MODELS = {
     'qwen-vl-ocr',
   ],
 
-  // Vision Models that failed with "async calls not supported"
   vision: [
     'wan2.1-vace-plus',
     'wan2.7-videoedit',
@@ -84,7 +112,6 @@ const FAILED_MODELS = {
     'wan2.7-image',
   ],
 
-  // Multi-modal Models that failed
   multimodal: [
     'qwen3-omni-flash-realtime-2025-09-15',
     'qwen3-omni-flash-realtime',
@@ -97,7 +124,6 @@ const FAILED_MODELS = {
     'qwen3.5-omni-plus-realtime-2026-03-15',
   ],
 
-  // Audio Models that failed
   audio: [
     'qwen3-asr-flash-2025-09-08',
     'qwen3-omni-30b-a3b-captioner',
@@ -141,7 +167,6 @@ const FAILED_MODELS = {
     'fun-music-v1',
   ],
 
-  // Embedding Models that failed
   embedding: [
     'tongyi-embedding-vision-flash',
     'qwen3-rerank',
@@ -162,6 +187,27 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+// Lazily load + cache the local test image as a base64 data URL.
+let _cachedImageDataUrl = null;
+let _imageLoadError = null;
+function getTestImageDataUrl() {
+  if (_cachedImageDataUrl) return _cachedImageDataUrl;
+  if (_imageLoadError) throw _imageLoadError;
+  try {
+    const buf = fs.readFileSync(LOCAL_IMAGE_PATH);
+    const ext = path.extname(LOCAL_IMAGE_PATH).replace('.', '').toLowerCase() || 'png';
+    const mime = ext === 'jpg' ? 'jpeg' : ext;
+    _cachedImageDataUrl = `data:image/${mime};base64,${buf.toString('base64')}`;
+    return _cachedImageDataUrl;
+  } catch (err) {
+    _imageLoadError = new Error(
+      `Could not read test image at ${LOCAL_IMAGE_PATH}: ${err.message}. ` +
+      `Set TEST_IMAGE_PATH env var to point at a real image file.`
+    );
+    throw _imageLoadError;
+  }
+}
+
 async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
   for (let i = 0; i < maxAttempts; i++) {
     await sleep(intervalMs);
@@ -171,15 +217,15 @@ async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
       });
       const data = await response.json();
       const status = data.output?.task_status;
-      
+
       if (status === 'SUCCEEDED') {
         return { success: true, data };
       }
       if (status === 'FAILED') {
-        return { 
-          success: false, 
+        return {
+          success: false,
           error: data.output?.message || data.message || 'Task failed',
-          data 
+          data
         };
       }
     } catch (err) {
@@ -191,29 +237,44 @@ async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
 
 // ── Test Functions ────────────────────────────────────────────────────────
 
-// 1. LLM Models (Chat)
+// 1. LLM Models (Chat) — with fallback to native DashScope endpoint for
+//    models that reject the OpenAI-compatible HTTP path (e.g. qvq-max).
 async function testLLMModel(modelId) {
   const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
-  
-  let payload = {
-    model: modelId,
-    messages: [{ role: 'user', content: 'Say "Hello" in one word.' }],
-    max_tokens: 10,
-  };
 
-  // Special handling for qwen3-14b
-  if (modelId === 'qwen3-14b') {
-    payload.enable_thinking = false;
-  }
+  let messageContent = 'Say "Hello" in one word.';
 
-  // Special handling for qwen-vl-ocr
-  if (modelId === 'qwen-vl-ocr' || modelId === 'qwen-vl-ocr-2025-11-20') {
-    payload.messages = [
+  // qwen-vl-ocr* requires an image input, not just text.
+  const needsImage = modelId === 'qwen-vl-ocr' || modelId === 'qwen-vl-ocr-2025-11-20';
+  let messages;
+  if (needsImage) {
+    let imageUrl;
+    try {
+      imageUrl = getTestImageDataUrl();
+    } catch (err) {
+      return { success: false, error: err.message, status: 0 };
+    }
+    messages = [
       {
         role: 'user',
-        content: 'Say "Hello" in one word.'
-      }
+        content: [
+          { type: 'image_url', image_url: { url: imageUrl } },
+          { type: 'text', text: 'What text do you see in this image?' },
+        ],
+      },
     ];
+  } else {
+    messages = [{ role: 'user', content: messageContent }];
+  }
+
+  let payload = {
+    model: modelId,
+    messages,
+    max_tokens: 30,
+  };
+
+  if (modelId === 'qwen3-14b') {
+    payload.enable_thinking = false;
   }
 
   try {
@@ -222,48 +283,119 @@ async function testLLMModel(modelId) {
       headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.choices && data.choices.length > 0) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: data.choices[0].message?.content?.substring(0, 50) || 'OK',
-        status: response.status 
+        status: response.status
       };
     }
-    return { 
-      success: false, 
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
-    };
+
+    // Status 200 but no usable choices — log the raw body for diagnosis
+    // instead of silently calling it "Unknown error".
+    if (response.status === 200) {
+      return {
+        success: false,
+        error: `200 but no choices. Raw body: ${JSON.stringify(data).substring(0, 300)}`,
+        status: response.status
+      };
+    }
+
+    const errMsg = data.error?.message || data.message || 'Unknown error';
+
+    // Fallback: if the OpenAI-compatible endpoint explicitly says HTTP
+    // calls aren't supported for this model, try the native DashScope
+    // generation endpoint instead.
+    if (/does not support http call/i.test(errMsg)) {
+      return await testNativeDashScopeChat(modelId, messageContent);
+    }
+
+    return { success: false, error: errMsg, status: response.status };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// 2. Vision Models (Qwen-Image series - synchronous)
-async function testQwenImageModel(modelId) {
-  const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
-  
+// Fallback native DashScope chat endpoint (non-OpenAI-compatible).
+async function testNativeDashScopeChat(modelId, promptText) {
+  const url = `${BASE_URL}/api/v1/services/aigc/text-generation/generation`;
   const payload = {
     model: modelId,
     input: {
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { text: 'A simple red apple on a white table, realistic photography' }
-          ]
-        }
-      ]
+      messages: [{ role: 'user', content: promptText }],
+    },
+    parameters: {
+      result_format: 'message',
+    },
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+
+    const content = data.output?.choices?.[0]?.message?.content
+      ?? data.output?.text;
+
+    if (response.ok && content) {
+      return {
+        success: true,
+        message: `[native endpoint] ${String(content).substring(0, 50)}`,
+        status: response.status,
+      };
+    }
+    return {
+      success: false,
+      error: `[native endpoint] ${data.message || data.code || 'Unknown error'}`,
+      status: response.status,
+    };
+  } catch (error) {
+    return { success: false, error: `[native endpoint] ${error.message}`, status: 0 };
+  }
+}
+
+// 2. Vision Models — synchronous multimodal-generation endpoint.
+//    Used for qwen-image* (text-to-image) and qwen-image-edit* (image-edit,
+//    needs an input image) and as the first attempt for wan2.x image models.
+async function testQwenImageModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
+  const isEditModel = modelId.includes('image-edit');
+
+  let content;
+  if (isEditModel) {
+    let imageUrl;
+    try {
+      imageUrl = getTestImageDataUrl();
+    } catch (err) {
+      return { success: false, error: err.message, status: 0 };
+    }
+    content = [
+      { image: imageUrl },
+      { text: 'Add a small red star in the top-right corner.' },
+    ];
+  } else {
+    content = [
+      { text: 'A simple red apple on a white table, realistic photography' },
+    ];
+  }
+
+  const payload = {
+    model: modelId,
+    input: {
+      messages: [{ role: 'user', content }],
     },
     parameters: {
       negative_prompt: 'Low resolution, low quality, distorted, blurry',
       prompt_extend: true,
       watermark: false,
-      size: '1024*1024'
-    }
+      ...(isEditModel ? {} : { size: QWEN_IMAGE_ALLOWED_SIZE }),
+    },
   };
 
   try {
@@ -272,30 +404,30 @@ async function testQwenImageModel(modelId) {
       headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.output && data.output.choices) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: 'Image generated successfully',
-        status: response.status 
+        status: response.status
       };
     }
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
+      status: response.status
     };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// 3. Vision Models (Wan2.6 - synchronous)
+// 3. Vision Models (Wan2.6 family — synchronous multimodal-generation)
 async function testWan26Model(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
-  
+
   const payload = {
     model: modelId,
     input: {
@@ -322,30 +454,32 @@ async function testWan26Model(modelId) {
       headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.output && data.output.choices) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: 'Image generated successfully',
-        status: response.status 
+        status: response.status
       };
     }
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
+      status: response.status
     };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// 4. Vision Models (Wan2.5 and earlier - asynchronous)
-async function testWan25Model(modelId) {
+// 4. Vision Models — async fallback (text2image/image-synthesis).
+//    Only reached if the sync attempt fails with a "wrong endpoint" style
+//    error (404 / "not supported" / "invalid model for this api").
+async function testWan25ModelAsync(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
-  
+
   const payload = {
     model: modelId,
     input: {
@@ -368,60 +502,88 @@ async function testWan25Model(modelId) {
       }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.output && data.output.task_id) {
-      // Poll for result
       const result = await pollTask(data.output.task_id);
       if (result.success) {
-        return { 
-          success: true, 
-          message: 'Image generated successfully',
-          status: response.status 
+        return {
+          success: true,
+          message: 'Image generated successfully (async)',
+          status: response.status
         };
       }
-      return { 
-        success: false, 
-        error: result.error || 'Polling failed',
-        status: response.status 
+      return {
+        success: false,
+        error: `[async] ${result.error || 'Polling failed'}`,
+        status: response.status
       };
     }
-    return { 
-      success: false, 
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
+    return {
+      success: false,
+      error: `[async] ${data.error?.message || data.message || 'Unknown error'}`,
+      status: response.status
     };
   } catch (error) {
-    return { success: false, error: error.message, status: 0 };
+    return { success: false, error: `[async] ${error.message}`, status: 0 };
   }
 }
 
-// 5. Vision Models - determine which test to use
+// Decide whether a sync-endpoint failure looks like "wrong endpoint for this
+// model" (worth retrying async) vs. a genuine request error (not worth retrying).
+function looksLikeWrongEndpoint(testResult) {
+  if (!testResult || testResult.success) return false;
+  const err = (testResult.error || '').toLowerCase();
+  return (
+    testResult.status === 404 ||
+    err.includes('does not support asynchronous calls') === false && (
+      err.includes('not supported') ||
+      err.includes('invalid model') ||
+      err.includes('model not exist') ||
+      err.includes('unsupported model')
+    )
+  );
+}
+
+// 5. Vision Models — router: try sync first, fall back to async.
 async function testVisionModel(modelId) {
-  // Qwen-Image models (synchronous)
+  // qwen-image* family (incl. qwen-image-edit*) — sync only, has its own
+  // image/size handling above. Don't fall back to the text2image async
+  // endpoint for these since that endpoint doesn't support qwen-image at all.
   if (modelId.startsWith('qwen-image')) {
     return await testQwenImageModel(modelId);
   }
-  
-  // Wan2.6 models (synchronous)
-  if (modelId === 'wan2.6-t2i' || modelId === 'wan2.6-image') {
+
+  // wan2.6 family — sync only.
+  if (modelId.startsWith('wan2.6')) {
     return await testWan26Model(modelId);
   }
-  
-  // Wan2.5 and earlier (asynchronous)
-  if (modelId.includes('wan2.5') || modelId.includes('wan2.2') || modelId.includes('wan2.1')) {
-    return await testWan25Model(modelId);
+
+  // Everything else (wan2.1/2.2/2.5/2.7, happyhorse, z-image) —
+  // try sync multimodal-generation first, fall back to async if it looks
+  // like the sync endpoint just doesn't host this model.
+  const syncResult = await testQwenImageModel(modelId);
+  if (syncResult.success) return syncResult;
+
+  if (looksLikeWrongEndpoint(syncResult)) {
+    const asyncResult = await testWan25ModelAsync(modelId);
+    if (asyncResult.success) return asyncResult;
+    // Report both errors so it's clear we tried both paths.
+    return {
+      success: false,
+      error: `[sync] ${syncResult.error} | ${asyncResult.error}`,
+      status: syncResult.status,
+    };
   }
-  
-  // Default: try async
-  return await testWan25Model(modelId);
+
+  return syncResult;
 }
 
-// 6. Video Models (Wan & HappyHorse)
+// 6. Video Models (Wan & HappyHorse) — unchanged, async is correct here.
 async function testVideoModel(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
-  
+
   let payload = {
     model: modelId,
     input: {
@@ -433,12 +595,10 @@ async function testVideoModel(modelId) {
     }
   };
 
-  // HappyHorse models use "ratio" parameter
   if (modelId.startsWith('happyhorse')) {
     payload.parameters.ratio = '16:9';
   }
 
-  // Wan models may support prompt_extend and watermark
   if (modelId.startsWith('wan')) {
     payload.parameters.prompt_extend = true;
     payload.parameters.watermark = false;
@@ -453,48 +613,46 @@ async function testVideoModel(modelId) {
       }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.output && data.output.task_id) {
-      // Poll for result (videos take longer)
       const result = await pollTask(data.output.task_id, 60, 10000);
       if (result.success) {
-        return { 
-          success: true, 
+        return {
+          success: true,
           message: 'Video generated successfully',
-          status: response.status 
+          status: response.status
         };
       }
-      return { 
-        success: false, 
+      return {
+        success: false,
         error: result.error || 'Polling failed',
-        status: response.status 
+        status: response.status
       };
     }
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
+      status: response.status
     };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// 7. Multi-modal Models (use chat endpoint)
+// 7. Multi-modal Models (chat endpoint) — unchanged logic, realtime skipped.
 async function testMultimodalModel(modelId) {
-  // Realtime models need WebSocket - skip for now
   if (modelId.includes('realtime')) {
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: 'WebSocket required - not tested via HTTP',
-      status: 0 
+      status: 0
     };
   }
-  
+
   const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
-  
+
   const payload = {
     model: modelId,
     messages: [{ role: 'user', content: 'Say "Hello" in one word.' }],
@@ -507,32 +665,33 @@ async function testMultimodalModel(modelId) {
       headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.choices && data.choices.length > 0) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: data.choices[0].message?.content?.substring(0, 50) || 'OK',
-        status: response.status 
+        status: response.status
       };
     }
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
+      status: response.status
     };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// 8. Audio Models
+// 8. Audio Models — unchanged (out of scope for HTTP smoke test), except
+//    fun-music-v1 which gets a 404 "Model not exist" — left as a genuine
+//    signal that this model isn't enabled/available in this workspace/region.
 async function testAudioModel(modelId) {
-  // Music generation (fun-music-v1)
   if (modelId === 'fun-music-v1') {
     const url = `${BASE_URL}/api/v1/services/audio/music/generation`;
-    
+
     const payload = {
       model: modelId,
       input: {
@@ -547,60 +706,60 @@ async function testAudioModel(modelId) {
         headers: aliHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload),
       });
-      
+
       const data = await response.json();
-      
+
       if (response.ok) {
-        return { 
-          success: true, 
+        return {
+          success: true,
           message: 'Music generation request accepted',
-          status: response.status 
+          status: response.status
         };
       }
-      return { 
-        success: false, 
+      return {
+        success: false,
         error: data.error?.message || data.message || 'Unknown error',
-        status: response.status 
+        status: response.status
       };
     } catch (error) {
       return { success: false, error: error.message, status: 0 };
     }
   }
 
-  // ASR file-based models (need file upload - skip)
   if (modelId.includes('asr') || modelId.includes('fun-asr')) {
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: 'File upload required - not tested',
-      status: 0 
+      status: 0
     };
   }
 
-  // TTS models (need audio generation - skip)
   if (modelId.includes('tts') || modelId.includes('cosyvoice')) {
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: 'TTS requires audio output - not tested',
-      status: 0 
+      status: 0
     };
   }
 
-  // Realtime models (WebSocket)
   if (modelId.includes('realtime') || modelId.includes('livetranslate')) {
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: 'WebSocket required - not tested via HTTP',
-      status: 0 
+      status: 0
     };
   }
 
   return { success: false, error: 'Unknown audio model type', status: 0 };
 }
 
-// 9. Embedding Models
+// 9. Embedding / Rerank Models — try OpenAI-compatible first, fall back to
+//    native DashScope endpoints (text-embedding and text-rerank) since the
+//    "Unsupported model for OpenAI compatibility mode" error means that
+//    mode genuinely doesn't expose these models.
 async function testEmbeddingModel(modelId) {
   const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
-  
+
   const payload = {
     model: modelId,
     input: 'Hello world, this is a test.',
@@ -612,23 +771,101 @@ async function testEmbeddingModel(modelId) {
       headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
-    
+
     const data = await response.json();
-    
+
     if (response.ok && data.data && data.data.length > 0) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: `Embedding vector length: ${data.data[0].embedding.length}`,
-        status: response.status 
+        status: response.status
       };
     }
-    return { 
-      success: false, 
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status 
-    };
+
+    const errMsg = data.error?.message || data.message || 'Unknown error';
+
+    if (response.status === 404 || /unsupported model/i.test(errMsg)) {
+      return await testNativeEmbeddingOrRerank(modelId);
+    }
+
+    return { success: false, error: errMsg, status: response.status };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
+  }
+}
+
+async function testNativeEmbeddingOrRerank(modelId) {
+  if (modelId.includes('rerank')) {
+    const url = `${BASE_URL}/api/v1/services/rerank/text-rerank/text-rerank`;
+    const payload = {
+      model: modelId,
+      input: {
+        query: 'What is the capital of France?',
+        documents: [
+          'Paris is the capital of France.',
+          'Berlin is the capital of Germany.',
+        ],
+      },
+      parameters: { return_documents: false, top_n: 2 },
+    };
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: aliHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (response.ok && data.output?.results) {
+        return {
+          success: true,
+          message: `[native rerank] ${data.output.results.length} results`,
+          status: response.status,
+        };
+      }
+      return {
+        success: false,
+        error: `[native rerank] ${data.message || data.code || 'Unknown error'}`,
+        status: response.status,
+      };
+    } catch (error) {
+      return { success: false, error: `[native rerank] ${error.message}`, status: 0 };
+    }
+  }
+
+  // tongyi-embedding-vision-* — native multimodal embedding endpoint.
+  // These take image + optional text input.
+  const url = `${BASE_URL}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding`;
+  let imageUrl;
+  try {
+    imageUrl = getTestImageDataUrl();
+  } catch (err) {
+    return { success: false, error: err.message, status: 0 };
+  }
+  const payload = {
+    model: modelId,
+    input: [{ image: imageUrl }],
+  };
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (response.ok && data.output) {
+      return {
+        success: true,
+        message: '[native multimodal embedding] OK',
+        status: response.status,
+      };
+    }
+    return {
+      success: false,
+      error: `[native multimodal embedding] ${data.message || data.code || 'Unknown error'}`,
+      status: response.status,
+    };
+  } catch (error) {
+    return { success: false, error: `[native multimodal embedding] ${error.message}`, status: 0 };
   }
 }
 
@@ -654,12 +891,13 @@ async function testModel(modelId, category) {
 // ── Main Test Runner ──────────────────────────────────────────────────────
 
 async function runTests() {
-  console.log('\n🚀 Testing Previously Failed Models - Singapore Region\n');
-  console.log('=' .repeat(80));
+  console.log('\n🚀 Testing Previously Failed Models - Singapore Region (v2)\n');
+  console.log('='.repeat(80));
   console.log(`📍 Workspace: ${WORKSPACE_ID}`);
   console.log(`🔗 Base URL: ${BASE_URL}`);
-  console.log('=' .repeat(80));
-  
+  console.log(`🖼️  Test image: ${LOCAL_IMAGE_PATH}`);
+  console.log('='.repeat(80));
+
   const results = {
     working: [],
     failed: [],
@@ -671,12 +909,18 @@ async function runTests() {
     audio: { working: [], failed: [] },
     embedding: { working: [], failed: [] },
   };
-  
+
   if (!API_KEY || API_KEY.includes('yyyyyy')) {
     console.log('❌ API key not configured. Please set ALIBABA_API_KEY_SINGAPORE.');
     return;
   }
-  
+
+  if (!fs.existsSync(LOCAL_IMAGE_PATH)) {
+    console.log(`⚠️  Warning: test image not found at ${LOCAL_IMAGE_PATH}.`);
+    console.log(`   Image-dependent models (qwen-image-edit*, qwen-vl-ocr*, tongyi-embedding-vision-*)`);
+    console.log(`   will fail until you set TEST_IMAGE_PATH to a real image file.\n`);
+  }
+
   const allModels = [
     ...FAILED_MODELS.llm.map(m => ({ id: m, category: 'llm' })),
     ...FAILED_MODELS.vision.map(m => ({ id: m, category: 'vision' })),
@@ -684,21 +928,21 @@ async function runTests() {
     ...FAILED_MODELS.audio.map(m => ({ id: m, category: 'audio' })),
     ...FAILED_MODELS.embedding.map(m => ({ id: m, category: 'embedding' })),
   ];
-  
+
   results.total = allModels.length;
   let testCount = 0;
-  
+
   for (const model of allModels) {
     testCount++;
     const modelId = model.id;
     const category = model.category;
     const categoryResults = results[category];
-    
+
     process.stdout.write(`  [${testCount}/${allModels.length}] Testing: ${modelId}... `);
-    
+
     const testResult = await testModel(modelId, category);
     results.tested++;
-    
+
     if (testResult.success) {
       console.log(`✅ WORKING - ${testResult.message}`);
       results.working.push({ id: modelId, category, message: testResult.message });
@@ -709,36 +953,35 @@ async function runTests() {
       categoryResults.failed.push({ id: modelId, error: testResult.error, status: testResult.status });
     }
   }
-  
+
   // ── Summary ──────────────────────────────────────────────────────────────
-  
-  console.log('\n' + '=' .repeat(80));
-  console.log(`📊 FAILED MODELS RETEST SUMMARY`);
-  console.log('=' .repeat(80));
+
+  console.log('\n' + '='.repeat(80));
+  console.log(`📊 FAILED MODELS RETEST SUMMARY (v2)`);
+  console.log('='.repeat(80));
   console.log(`   Total Models Retested: ${results.total}`);
   console.log(`   ✅ Now Working: ${results.working.length}`);
   console.log(`   ❌ Still Failed: ${results.failed.length}`);
   console.log(`   Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%`);
-  
+
   // ── Generate Report ──────────────────────────────────────────────────────
-  
+
   let report = '';
-  report += '=' .repeat(80) + '\n';
-  report += 'FAILED MODELS RETEST REPORT\n';
+  report += '='.repeat(80) + '\n';
+  report += 'FAILED MODELS RETEST REPORT (v2)\n';
   report += `Generated: ${new Date().toISOString()}\n`;
   report += `Workspace: ${WORKSPACE_ID}\n`;
   report += `Base URL: ${BASE_URL}\n`;
-  report += '=' .repeat(80) + '\n\n';
-  
-  // Summary
+  report += `Test image: ${LOCAL_IMAGE_PATH}\n`;
+  report += '='.repeat(80) + '\n\n';
+
   report += '📊 SUMMARY\n';
   report += '-'.repeat(40) + '\n';
   report += `  Total Models Retested: ${results.total}\n`;
   report += `  ✅ Now Working: ${results.working.length}\n`;
   report += `  ❌ Still Failed: ${results.failed.length}\n`;
   report += `  Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%\n`;
-  
-  // Working Models (newly fixed)
+
   report += '\n\n✅ NEWLY WORKING MODELS\n';
   report += '-'.repeat(40) + '\n';
   if (results.working.length === 0) {
@@ -748,8 +991,7 @@ async function runTests() {
       report += `    ✅ ${m.id} (${m.category}) - ${m.message}\n`;
     }
   }
-  
-  // Still Failed Models
+
   report += '\n\n❌ STILL FAILED MODELS\n';
   report += '-'.repeat(40) + '\n';
   if (results.failed.length === 0) {
@@ -759,23 +1001,20 @@ async function runTests() {
       report += `    ❌ ${m.id} (${m.category}) - ${m.error}\n`;
     }
   }
-  
-  report += '\n' + '=' .repeat(80) + '\n';
+
+  report += '\n' + '='.repeat(80) + '\n';
   report += 'END OF REPORT\n';
-  report += '=' .repeat(80) + '\n';
-  
-  // Write to file
-  fs.writeFileSync('test-report-failed-retest.txt', report);
-  console.log('\n📄 Report saved to test-report-failed-retest.txt');
-  
-  console.log('\n📄 Full report saved to test-report-failed-retest.txt');
-  
+  report += '='.repeat(80) + '\n';
+
+  fs.writeFileSync('test-report-failed-retest-v2.txt', report);
+  console.log('\n📄 Report saved to test-report-failed-retest-v2.txt');
+
   return results;
 }
 
-// ── Run Tests ──────────────────────────────────────────────────────────────
+// ── Run Tests ────────────────────────────────────────────────────────────
 
-console.log('\n🔍 Retesting Previously Failed Models\n');
+console.log('\n🔍 Retesting Previously Failed Models (v2)\n');
 console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
 console.log(`   Workspace: ${WORKSPACE_ID}`);
 console.log(`   Models to retest: ${Object.values(FAILED_MODELS).reduce((acc, arr) => acc + arr.length, 0)}`);
