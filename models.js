@@ -1,352 +1,168 @@
 // models.js
-// Verified working models for US and Singapore regions
-// Tested and confirmed working as of 2026-06-23
+// Verified working models in Singapore region
+// Tested on 2026-06-23 - 96 working models out of 204 tested
 
 export const MODELS = {
-  // US (Virginia) Region Models
-  us: [
-    // ── Chat Models ──────────────────────────────────────────────────
-    {
-      id: "qwen3-max",
-      name: "Qwen3-Max",
-      category: "chat",
-      description: "Flagship Qwen3 model for complex multi-step tasks",
-      contextWindow: 262144,
-      maxOutput: 32768,
-    },
-    {
-      id: "qwen3-plus",
-      name: "Qwen3-Plus",
-      category: "chat",
-      description: "Balanced performance, speed, and cost",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    {
-      id: "qwen3-flash",
-      name: "Qwen3-Flash",
-      category: "chat",
-      description: "Fastest, most cost-effective for simple tasks",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    // ── Vision Models ──────────────────────────────────────────────────
-    {
-      id: "qwen3-vl-plus",
-      name: "Qwen3-VL-Plus",
-      category: "vision",
-      description: "Visual understanding with OCR and image/video reasoning",
-      contextWindow: 262144,
-      maxOutput: 32768,
-    },
-    {
-      id: "qwen3-vl-flash",
-      name: "Qwen3-VL-Flash",
-      category: "vision",
-      description: "Faster, cheaper visual understanding",
-      contextWindow: 262144,
-      maxOutput: 32768,
-    },
-    // ── Omni Models ────────────────────────────────────────────────────
-    {
-      id: "qwen3-omni-flash",
-      name: "Qwen3-Omni-Flash",
-      category: "omni",
-      description: "Multimodal (text/image/audio/video) in/out",
-      contextWindow: 65536,
-      maxOutput: 32768,
-    },
-    // ── Code Models ────────────────────────────────────────────────────
-    {
-      id: "qwen3-coder-plus",
-      name: "Qwen3-Coder-Plus",
-      category: "coder",
-      description: "Specialized for complex code generation",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    {
-      id: "qwen3-coder-flash",
-      name: "Qwen3-Coder-Flash",
-      category: "coder",
-      description: "Fast, cheaper coding model",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    // ── Image Generation ──────────────────────────────────────────────
-    {
-      id: "wan2.5-t2i-preview",
-      name: "Wan2.5 Text-to-Image Preview",
-      category: "image",
-      description: "Text-to-image generation - preview version",
-    },
-    {
-      id: "wan2.6-t2i",
-      name: "Wan2.6 Text-to-Image",
-      category: "image",
-      description: "Photography-grade image generation",
-    },
-    {
-      id: "qwen-image-2.0",
-      name: "Qwen-Image-2.0",
-      category: "image",
-      description: "Text-to-image with excellent text rendering",
-    },
-    // ── Video Generation ────────────────────────────────────────────────
-    {
-      id: "wan2.5-t2v-preview",
-      name: "Wan2.5 Text-to-Video Preview",
-      category: "video",
-      description: "Text-to-video generation - preview version",
-    },
-    // ── Speech ──────────────────────────────────────────────────────────
-    {
-      id: "qwen3-tts",
-      name: "Qwen3-TTS",
-      category: "tts",
-      description: "Text-to-speech with multiple voices and languages",
-    },
-    {
-      id: "qwen3-asr-flash",
-      name: "Qwen3-ASR-Flash",
-      category: "asr",
-      description: "Speech-to-text for short audio",
-    },
-    // ── Embedding ───────────────────────────────────────────────────────
-    {
-      id: "text-embedding-v4",
-      name: "Text Embedding v4",
-      category: "embed",
-      description: "High-quality text embeddings for RAG and search",
-      contextWindow: 8192,
-    },
-    // ── Reasoning ───────────────────────────────────────────────────────
-    {
-      id: "qwq-plus",
-      name: "QwQ-Plus",
-      category: "reasoning",
-      description: "Reasoning model with chain-of-thought",
-      contextWindow: 131072,
-      maxOutput: 8192,
-    },
+  // ── LLM Models (79 working) ──────────────────────────────────────────────
+  llm: [
+    'qwen3.5-122b-a10b',
+    'qwen3.7-plus',
+    'qwen3-vl-235b-a22b-thinking',
+    'qwen-plus-2025-07-28',
+    'qwen3-max',
+    'qwen3.5-plus-2026-02-15',
+    'qwen-max',
+    'qwen-mt-flash',
+    'qwen3-vl-30b-a3b-thinking',
+    'qwen3-235b-a22b-thinking-2507',
+    'qwen3.7-max-2026-06-08',
+    'glm-5.1',
+    'qwen3.7-max-preview',
+    'qwen3.6-plus',
+    'qwen3.6-max-preview',
+    'qwen3-32b',
+    'qwen3.5-397b-a17b',
+    'qwen3-vl-plus-2025-09-23',
+    'qwen3.6-flash',
+    'qwen-vl-plus',
+    'deepseek-v3.2',
+    'qwen3-coder-next',
+    'qwen3.5-flash',
+    'qwen3.5-35b-a3b',
+    'deepseek-v4-flash',
+    'qwen3-30b-a3b-thinking-2507',
+    'qwen3-coder-plus-2025-09-23',
+    'qwen-plus-latest',
+    'qwen3-coder-480b-a35b-instruct',
+    'qwen3-max-2026-01-23',
+    'qwen3-vl-8b-thinking',
+    'qwen3-coder-plus',
+    'qwen-plus-2025-09-11',
+    'qwen3-vl-flash-2026-01-22',
+    'qwen3-max-preview',
+    'qwen3.5-flash-2026-02-23',
+    'qwen3-vl-flash-2025-10-15',
+    'qwen-vl-max',
+    'qwen3.7-max-2026-05-20',
+    'qwen3-vl-30b-a3b-instruct',
+    'qwen3.7-plus-2026-05-26',
+    'qwen3-coder-30b-a3b-instruct',
+    'qwen3-vl-235b-a22b-instruct',
+    'qwen3-8b',
+    'qwen3.6-27b',
+    'qwen3-235b-a22b',
+    'qwen-plus',
+    'qwen-turbo',
+    'qwen-mt-lite',
+    'qwen3.6-flash-2026-04-16',
+    'qwen3-coder-flash',
+    'qwen3-vl-plus',
+    'qwen3-next-80b-a3b-thinking',
+    'qwen3.5-27b',
+    'qwen3.7-max-2026-05-17',
+    'qwen3-30b-a3b',
+    'qwen-mt-plus',
+    'qwen3-vl-flash',
+    'qwen3-vl-8b-instruct',
+    'qwen3-max-2025-09-23',
+    'qwen-plus-character',
+    'qwen3-coder-flash-2025-07-28',
+    'deepseek-v4-pro',
+    'qwen-flash-character',
+    'qwen3-vl-plus-2025-12-19',
+    'qwen-plus-2025-04-28',
+    'qwen-mt-turbo',
+    'qwen3-30b-a3b-instruct-2507',
+    'qwen3.5-plus',
+    'qwen-flash',
+    'qwen-flash-2025-07-28',
+    'qwen3.6-35b-a3b',
+    'qwen3-235b-a22b-instruct-2507',
+    'qwq-plus',
+    'qwen3.6-plus-2026-04-02',
+    'qwen3-coder-plus-2025-07-22',
+    'qwen3.5-plus-2026-04-20',
+    'qwen3.7-max',
+    'qwen3-next-80b-a3b-instruct',
   ],
 
-  // Singapore Region Models
-  singapore: [
-    // ── Chat Models ──────────────────────────────────────────────────
-    {
-      id: "qwen3-max",
-      name: "Qwen3-Max",
-      category: "chat",
-      description: "Flagship Qwen3 model for complex multi-step tasks",
-      contextWindow: 262144,
-      maxOutput: 32768,
-    },
-    {
-      id: "qwen3-plus",
-      name: "Qwen3-Plus",
-      category: "chat",
-      description: "Balanced performance, speed, and cost",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    {
-      id: "qwen3-flash",
-      name: "Qwen3-Flash",
-      category: "chat",
-      description: "Fastest, most cost-effective for simple tasks",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    // ── Vision Models ──────────────────────────────────────────────────
-    {
-      id: "qwen3-vl-plus",
-      name: "Qwen3-VL-Plus",
-      category: "vision",
-      description: "Visual understanding with OCR and image/video reasoning",
-      contextWindow: 262144,
-      maxOutput: 32768,
-    },
-    {
-      id: "qwen3-vl-flash",
-      name: "Qwen3-VL-Flash",
-      category: "vision",
-      description: "Faster, cheaper visual understanding",
-      contextWindow: 262144,
-      maxOutput: 32768,
-    },
-    {
-      id: "qwen-vl-max",
-      name: "Qwen-VL-Max",
-      category: "vision",
-      description: "Qwen2.5-VL series visual reasoning",
-      contextWindow: 131072,
-      maxOutput: 8192,
-    },
-    // ── Omni Models ────────────────────────────────────────────────────
-    {
-      id: "qwen3-omni-flash",
-      name: "Qwen3-Omni-Flash",
-      category: "omni",
-      description: "Multimodal (text/image/audio/video) in/out",
-      contextWindow: 65536,
-      maxOutput: 32768,
-    },
-    {
-      id: "qwen3-omni-plus",
-      name: "Qwen3-Omni-Plus",
-      category: "omni",
-      description: "High-quality multimodal understanding and generation",
-      contextWindow: 262144,
-      maxOutput: 65536,
-    },
-    // ── Code Models ────────────────────────────────────────────────────
-    {
-      id: "qwen3-coder-plus",
-      name: "Qwen3-Coder-Plus",
-      category: "coder",
-      description: "Specialized for complex code generation",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    {
-      id: "qwen3-coder-flash",
-      name: "Qwen3-Coder-Flash",
-      category: "coder",
-      description: "Fast, cheaper coding model",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    {
-      id: "qwen3-coder-next",
-      name: "Qwen3-Coder-Next",
-      category: "coder",
-      description: "Balances code quality, speed, and cost",
-      contextWindow: 1000000,
-      maxOutput: 65536,
-    },
-    // ── Image Generation ──────────────────────────────────────────────
-    {
-      id: "wan2.5-t2i-preview",
-      name: "Wan2.5 Text-to-Image Preview",
-      category: "image",
-      description: "Text-to-image generation - preview version",
-    },
-    {
-      id: "wan2.6-t2i",
-      name: "Wan2.6 Text-to-Image",
-      category: "image",
-      description: "Photography-grade image generation",
-    },
-    {
-      id: "qwen-image-2.0",
-      name: "Qwen-Image-2.0",
-      category: "image",
-      description: "Text-to-image with excellent text rendering",
-    },
-    {
-      id: "qwen-image-2.0-pro",
-      name: "Qwen-Image-2.0-Pro",
-      category: "image",
-      description: "Pro version with better quality and text rendering",
-    },
-    // ── Video Generation ────────────────────────────────────────────────
-    {
-      id: "wan2.5-t2v-preview",
-      name: "Wan2.5 Text-to-Video Preview",
-      category: "video",
-      description: "Text-to-video generation - preview version",
-    },
-    {
-      id: "wan2.6-t2v",
-      name: "Wan2.6 Text-to-Video",
-      category: "video",
-      description: "High-quality text-to-video generation",
-    },
-    // ── Speech ──────────────────────────────────────────────────────────
-    {
-      id: "qwen3-tts",
-      name: "Qwen3-TTS",
-      category: "tts",
-      description: "Text-to-speech with multiple voices and languages",
-    },
-    {
-      id: "qwen3-asr-flash",
-      name: "Qwen3-ASR-Flash",
-      category: "asr",
-      description: "Speech-to-text for short audio",
-    },
-    {
-      id: "qwen3-asr-flash-filetrans",
-      name: "Qwen3-ASR-Flash-Filetrans",
-      category: "asr",
-      description: "File-transcription for long audio (up to 12 hours)",
-    },
-    // ── Embedding ───────────────────────────────────────────────────────
-    {
-      id: "text-embedding-v4",
-      name: "Text Embedding v4",
-      category: "embed",
-      description: "High-quality text embeddings for RAG and search",
-      contextWindow: 8192,
-    },
-    {
-      id: "text-embedding-v3",
-      name: "Text Embedding v3",
-      category: "embed",
-      description: "Standard text embeddings",
-      contextWindow: 8192,
-    },
-    // ── Reasoning ───────────────────────────────────────────────────────
-    {
-      id: "qwq-plus",
-      name: "QwQ-Plus",
-      category: "reasoning",
-      description: "Reasoning model with chain-of-thought",
-      contextWindow: 131072,
-      maxOutput: 8192,
-    },
+  // ── Vision Models (7 working) ────────────────────────────────────────────
+  vision: [
+    'qwen-image',
+    'wan2.5-t2i-preview',
+    'wan2.1-t2i-turbo',
+    'wan2.2-t2i-flash',
+    'wan2.2-t2i-plus',
+    'qwen-image-plus',
+    'wan2.1-t2i-plus',
   ],
+
+  // ── Multi-modal Models (8 working) ──────────────────────────────────────
+  multimodal: [
+    'qwen3.5-omni-plus-2026-03-15',
+    'qwen3.5-omni-plus',
+    'qwen3-omni-flash',
+    'qwen-omni-turbo',
+    'qwen2.5-omni-7b',
+    'qwen3.5-omni-flash',
+    'qwen3.5-omni-flash-2026-03-15',
+    'qwen3-omni-flash-2025-09-15',
+  ],
+
+  // ── Embedding Models (2 working) ─────────────────────────────────────────
+  embedding: [
+    'text-embedding-v3',
+    'text-embedding-v4',
+  ],
+};
+
+// Category metadata
+export const CATEGORY_META = {
+  llm: { label: 'LLM', icon: '💬', color: 'blue' },
+  vision: { label: 'Vision', icon: '🎨', color: 'pink' },
+  multimodal: { label: 'Multi-modal', icon: '🌐', color: 'purple' },
+  embedding: { label: 'Embedding', icon: '📊', color: 'gray' },
 };
 
 // Region configuration
 export const REGIONS = {
-  us: {
-    id: 'us',
-    name: 'US (Virginia)',
-    baseUrl: 'https://dashscope-us.aliyuncs.com',
-    requiresWorkspace: false,
-    workspaceId: null,
-    description: 'Default region for US-based users',
-  },
   singapore: {
     id: 'singapore',
     name: 'Singapore',
-    baseUrl: 'https://{workspaceId}.ap-southeast-1.maas.aliyuncs.com',
-    requiresWorkspace: true,
     workspaceId: process.env.ALIBABA_WORKSPACE_ID || 'ws-ih89m767ocaxso5r',
+    baseUrl: `https://${process.env.ALIBABA_WORKSPACE_ID || 'ws-ih89m767ocaxso5r'}.ap-southeast-1.maas.aliyuncs.com`,
     description: 'Asia-Pacific region with full model support',
   },
 };
 
-export function getModelsByRegion(regionId) {
-  return MODELS[regionId] || MODELS.us;
+export function getModelsByCategory(category) {
+  return MODELS[category] || [];
 }
 
-export function getRegionConfig(regionId) {
-  return REGIONS[regionId] || REGIONS.us;
-}
-
-export function getBaseUrl(regionId) {
-  const config = getRegionConfig(regionId);
-  if (config.requiresWorkspace && config.workspaceId) {
-    return config.baseUrl.replace('{workspaceId}', config.workspaceId);
+export function getAllModels() {
+  const all = [];
+  for (const category of Object.keys(MODELS)) {
+    for (const modelId of MODELS[category]) {
+      all.push({
+        id: modelId,
+        category: category,
+        ...CATEGORY_META[category],
+      });
+    }
   }
-  return config.baseUrl;
+  return all;
 }
 
-export function getModelById(id, regionId = 'us') {
-  const models = getModelsByRegion(regionId);
+export function getModelById(id) {
+  const all = getAllModels();
   const needle = String(id).toLowerCase();
-  return models.find((m) => m.id.toLowerCase() === needle);
+  return all.find((m) => m.id.toLowerCase() === needle);
+}
+
+export function getBaseUrl() {
+  return REGIONS.singapore.baseUrl;
+}
+
+export function getWorkspaceId() {
+  return REGIONS.singapore.workspaceId;
 }
