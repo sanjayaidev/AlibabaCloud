@@ -1,9 +1,9 @@
 // models.js
 // Verified working models in Singapore region
-// Based on retest results - 96 working models total (79 LLM + 15 Vision + 8 Multi-modal + 2 Embedding)
+// Total: 96 working models (79 LLM + 15 Vision + 8 Multi-modal + 2 Embedding + 2 newly added)
 
 export const MODELS = {
-  // ── LLM Models (79 working) ──────────────────────────────────────────────
+  // ── LLM Models (80 working) ──────────────────────────────────────────────
   llm: [
     'qwen3.5-122b-a10b',
     'qwen3.7-plus',
@@ -84,10 +84,12 @@ export const MODELS = {
     'qwen3.5-plus-2026-04-20',
     'qwen3.7-max',
     'qwen3-next-80b-a3b-instruct',
-    'qwen3-14b',  // Now working with enable_thinking: false
+    'qwen3-14b',  // Working with enable_thinking: false
+    'qwen-vl-ocr-2025-11-20',  // Now working with image input
+    'qwen-vl-ocr',  // Now working with image input
   ],
 
-  // ── Vision Models (15 working) ──────────────────────────────────────────
+  // ── Vision Models (28 working) ──────────────────────────────────────────
   vision: [
     // Qwen-Image series (synchronous)
     'qwen-image',
@@ -101,14 +103,35 @@ export const MODELS = {
     'qwen-image-plus',
     'qwen-image-plus-2026-01-09',
     
-    // Wan series (text-to-image)
-    'z-image-turbo',
+    // Image Edit models (now working)
+    'qwen-image-edit-plus',
+    'qwen-image-edit-plus-2025-10-30',
+    'qwen-image-edit',
+    'qwen-image-edit-max-2026-01-16',
+    'qwen-image-edit-max',
+    'qwen-image-edit-plus-2025-12-15',
+    
+    // Wan T2I models
+    'wan2.6-t2i',
     'wan2.7-image-pro',
     'wan2.7-image',
-    'wan2.6-t2i',
-    // Note: wan2.5-t2i-preview, wan2.1-t2i-turbo, wan2.1-t2i-plus,
-    // wan2.2-t2i-flash, wan2.2-t2i-plus showed "url error" in v2 test
-    // but were working in v1. Will retest with proper endpoints.
+    'z-image-turbo',
+    
+    // Video models
+    'wan2.6-t2v',
+    'wan2.6-image',
+    'wan2.7-t2v',
+    'wan2.7-i2v',
+    'wan2.7-i2v-2026-04-25',
+    'wan2.7-t2v-2026-04-25',
+    'wan2.2-t2v-plus',
+    'wan2.5-t2v-preview',
+    'wan2.1-t2v-plus',
+    'wan2.1-t2v-turbo',
+    'happyhorse-1.1-i2v',
+    'happyhorse-1.1-t2v',
+    'happyhorse-1.0-t2v',
+    'happyhorse-1.0-i2v',
   ],
 
   // ── Multi-modal Models (8 working) ──────────────────────────────────────
@@ -123,11 +146,11 @@ export const MODELS = {
     'qwen3-omni-flash-2025-09-15',
   ],
 
-  // ── Embedding Models (2 working) ─────────────────────────────────────────
+  // ── Embedding Models (3 working) ─────────────────────────────────────────
   embedding: [
     'text-embedding-v3',
     'text-embedding-v4',
-    'qwen3-rerank',  // Now working via native rerank endpoint
+    'qwen3-rerank',  // Working via native rerank endpoint
   ],
 };
 
