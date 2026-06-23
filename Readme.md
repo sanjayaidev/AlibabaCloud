@@ -32,7 +32,7 @@ Usage data is stored in-memory (for production, replace with Redis/PostgreSQL).
 
 ## Free Trial Models
 
-This proxy includes all models that have confirmed new-user free trial quota in the Singapore region:
+This proxy includes all models that have confirmed new-user free trial quota:
 
 ### Chat Models
 - Qwen3-Max
@@ -74,13 +74,39 @@ This proxy includes all models that have confirmed new-user free trial quota in 
 - Qwen3-TTS
 - Qwen3-ASR-Flash
 
+## API Endpoints
+
+### Base URL Configuration
+
+The proxy defaults to the US/China endpoint (`https://dashscope.aliyuncs.com/compatible-mode/v1`). 
+
+If you're in Singapore or other international regions, set the environment variable:
+```bash
+ALIBABA_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+```
+
+For Railway deployment, add this as an environment variable in your Railway project settings.
+
 ## Deployment on Railway
 
 1. **Create a new project** on Railway
 2. **Connect your GitHub repository** or deploy directly from this code
-3. **Add the required environment variable:**
-   - `ALIBABA_API_KEY`: Your Alibaba Cloud API key from DashScope
+3. **Add the required environment variables:**
+   - `ALIBABA_API_KEY`: Your Alibaba Cloud API key from DashScope (get it from https://bailian.console.aliyun.com/)
+   - `ALIBABA_BASE_URL` (optional): Set to `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` for Singapore/international region, or leave default for US/China
 4. **Deploy** - Railway will automatically build and deploy the project
+
+### Troubleshooting 401 API Key Errors
+
+If you're getting a 401 "Incorrect API key provided" error:
+
+1. **Verify your API key**: Make sure you copied it correctly from the [Alibaba Cloud console](https://bailian.console.aliyun.com/)
+2. **Check your region**: 
+   - US/China users: Use default endpoint `https://dashscope.aliyuncs.com/compatible-mode/v1`
+   - International/Singapore users: Set `ALIBABA_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1`
+3. **API key format**: Should start with `sk-` followed by alphanumeric characters
+4. **Key permissions**: Ensure your API key has permissions for Model Studio/DashScope
+5. **Restart after setting env vars**: In Railway, redeploy after adding/changing environment variables
 
 ## Local Development
 
@@ -89,7 +115,8 @@ This proxy includes all models that have confirmed new-user free trial quota in 
 npm install
 
 # Create a .env file with your API key
-echo "ALIBABA_API_KEY=your-api-key-here" > .env
+cp .env.example .env
+# Edit .env and add your actual API key
 
 # Start the server
 npm start
@@ -97,6 +124,8 @@ npm start
 # Or with auto-reload for development
 npm run dev
 ```
+
+**Important**: Never commit your `.env` file to version control. The `.env.example` file is provided as a template.
 
 ## API Examples
 
