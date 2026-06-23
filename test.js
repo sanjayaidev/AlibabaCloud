@@ -1,108 +1,28 @@
 // test.js
-// Complete model tester for Alibaba Cloud Model Studio - Singapore Region
-// Tests all models with correct endpoints and payloads
+// Model tester for Alibaba Cloud Model Studio - Singapore Region
+// Tests only the previously failed models with correct endpoints
 
 import fetch from 'node-fetch';
 import fs from 'fs';
-import WebSocket from 'ws';
 
 // ── Configuration ──────────────────────────────────────────────────────────
 const API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyyyyyy';
 const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
 const BASE_URL = `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`;
 
-// ── All Models from Your List ──────────────────────────────────────────────
-const ALL_MODELS = {
-  // LLM Models
+// ── Previously Failed Models Only ──────────────────────────────────────────
+const FAILED_MODELS = {
+  // LLM Models that failed
   llm: [
     'qwen-vl-ocr-2025-11-20',
-    'qwen3.5-122b-a10b',
-    'qwen3.7-plus',
-    'qwen3-vl-235b-a22b-thinking',
-    'qwen-plus-2025-07-28',
-    'qwen3-max',
-    'qwen3.5-plus-2026-02-15',
-    'qwen-max',
-    'qwen-mt-flash',
-    'qwen3-vl-30b-a3b-thinking',
-    'qwen3-235b-a22b-thinking-2507',
-    'qwen3.7-max-2026-06-08',
-    'glm-5.1',
-    'qwen3.7-max-preview',
-    'qwen3.6-plus',
-    'qwen3.6-max-preview',
-    'qwen3-32b',
-    'qwen3.5-397b-a17b',
-    'qwen3-vl-plus-2025-09-23',
-    'qwen3.6-flash',
-    'qwen-vl-plus',
-    'deepseek-v3.2',
-    'qwen3-coder-next',
-    'qwen3.5-flash',
-    'qwen3.5-35b-a3b',
-    'deepseek-v4-flash',
-    'qwen3-30b-a3b-thinking-2507',
-    'qwen3-coder-plus-2025-09-23',
-    'qwen-plus-latest',
-    'qwen3-coder-480b-a35b-instruct',
-    'qwen3-max-2026-01-23',
-    'qwen3-vl-8b-thinking',
-    'qwen3-coder-plus',
-    'qwen-plus-2025-09-11',
     'wan2.2-kf2v-flash',
-    'qwen3-vl-flash-2026-01-22',
-    'qwen3-max-preview',
-    'qwen3.5-flash-2026-02-23',
-    'qwen3-vl-flash-2025-10-15',
-    'qwen-vl-max',
-    'qwen3.7-max-2026-05-20',
-    'qwen3-vl-30b-a3b-instruct',
-    'qwen3.7-plus-2026-05-26',
-    'qwen3-coder-30b-a3b-instruct',
-    'qwen3-vl-235b-a22b-instruct',
-    'qwen3-8b',
-    'qwen3.6-27b',
-    'qwen3-235b-a22b',
-    'qwen-plus',
-    'qwen-turbo',
-    'qwen-mt-lite',
-    'qwen3.6-flash-2026-04-16',
-    'qwen3-coder-flash',
     'qvq-max',
-    'qwen3-vl-plus',
-    'qwen3-next-80b-a3b-thinking',
-    'qwen3.5-27b',
-    'qwen3.7-max-2026-05-17',
-    'qwen3-30b-a3b',
-    'qwen-mt-plus',
-    'qwen3-vl-flash',
     'qwen3-14b',
-    'qwen3-vl-8b-instruct',
-    'qwen3-max-2025-09-23',
-    'qwen-plus-character',
-    'qwen3-coder-flash-2025-07-28',
-    'deepseek-v4-pro',
-    'qwen-flash-character',
-    'qwen3-vl-plus-2025-12-19',
-    'qwen-plus-2025-04-28',
-    'qwen-mt-turbo',
-    'qwen3-30b-a3b-instruct-2507',
-    'qwen3.5-plus',
-    'qwen-flash',
-    'qwen-flash-2025-07-28',
-    'qwen3.6-35b-a3b',
     'qwen-plus-2025-07-14',
-    'qwen3-235b-a22b-instruct-2507',
-    'qwq-plus',
-    'qwen3.6-plus-2026-04-02',
-    'qwen3-coder-plus-2025-07-22',
-    'qwen3.5-plus-2026-04-20',
-    'qwen3.7-max',
     'qwen-vl-ocr',
-    'qwen3-next-80b-a3b-instruct',
   ],
 
-  // Vision Models (Qwen-Image & Wan)
+  // Vision Models that failed with "async calls not supported"
   vision: [
     'wan2.1-vace-plus',
     'wan2.7-videoedit',
@@ -164,28 +84,20 @@ const ALL_MODELS = {
     'wan2.7-image',
   ],
 
-  // Multi-modal Models
+  // Multi-modal Models that failed
   multimodal: [
-    'qwen3.5-omni-plus-2026-03-15',
     'qwen3-omni-flash-realtime-2025-09-15',
     'qwen3-omni-flash-realtime',
     'qwen-omni-turbo-realtime-2025-05-08',
     'qwen3.5-omni-flash-realtime-2026-03-15',
-    'qwen3.5-omni-plus',
-    'qwen3-omni-flash',
     'qwen-omni-turbo-realtime',
-    'qwen-omni-turbo',
-    'qwen2.5-omni-7b',
     'qwen3.5-omni-plus-realtime',
     'qwen-omni-turbo-2025-03-26',
-    'qwen3.5-omni-flash',
     'qwen3.5-omni-flash-realtime',
     'qwen3.5-omni-plus-realtime-2026-03-15',
-    'qwen3.5-omni-flash-2026-03-15',
-    'qwen3-omni-flash-2025-09-15',
   ],
 
-  // Audio Models
+  // Audio Models that failed
   audio: [
     'qwen3-asr-flash-2025-09-08',
     'qwen3-omni-30b-a3b-captioner',
@@ -229,13 +141,11 @@ const ALL_MODELS = {
     'fun-music-v1',
   ],
 
-  // Embedding Models
+  // Embedding Models that failed
   embedding: [
     'tongyi-embedding-vision-flash',
     'qwen3-rerank',
     'tongyi-embedding-vision-plus',
-    'text-embedding-v3',
-    'text-embedding-v4',
   ],
 };
 
@@ -744,7 +654,7 @@ async function testModel(modelId, category) {
 // ── Main Test Runner ──────────────────────────────────────────────────────
 
 async function runTests() {
-  console.log('\n🚀 Starting Complete Model Tests - Singapore Region\n');
+  console.log('\n🚀 Testing Previously Failed Models - Singapore Region\n');
   console.log('=' .repeat(80));
   console.log(`📍 Workspace: ${WORKSPACE_ID}`);
   console.log(`🔗 Base URL: ${BASE_URL}`);
@@ -768,11 +678,11 @@ async function runTests() {
   }
   
   const allModels = [
-    ...ALL_MODELS.llm.map(m => ({ id: m, category: 'llm' })),
-    ...ALL_MODELS.vision.map(m => ({ id: m, category: 'vision' })),
-    ...ALL_MODELS.multimodal.map(m => ({ id: m, category: 'multimodal' })),
-    ...ALL_MODELS.audio.map(m => ({ id: m, category: 'audio' })),
-    ...ALL_MODELS.embedding.map(m => ({ id: m, category: 'embedding' })),
+    ...FAILED_MODELS.llm.map(m => ({ id: m, category: 'llm' })),
+    ...FAILED_MODELS.vision.map(m => ({ id: m, category: 'vision' })),
+    ...FAILED_MODELS.multimodal.map(m => ({ id: m, category: 'multimodal' })),
+    ...FAILED_MODELS.audio.map(m => ({ id: m, category: 'audio' })),
+    ...FAILED_MODELS.embedding.map(m => ({ id: m, category: 'embedding' })),
   ];
   
   results.total = allModels.length;
@@ -803,19 +713,18 @@ async function runTests() {
   // ── Summary ──────────────────────────────────────────────────────────────
   
   console.log('\n' + '=' .repeat(80));
-  console.log(`📊 SINGAPORE REGION SUMMARY`);
+  console.log(`📊 FAILED MODELS RETEST SUMMARY`);
   console.log('=' .repeat(80));
-  console.log(`   Total Models: ${results.total}`);
-  console.log(`   Tested: ${results.tested}`);
-  console.log(`   ✅ Working: ${results.working.length}`);
-  console.log(`   ❌ Failed: ${results.failed.length}`);
+  console.log(`   Total Models Retested: ${results.total}`);
+  console.log(`   ✅ Now Working: ${results.working.length}`);
+  console.log(`   ❌ Still Failed: ${results.failed.length}`);
   console.log(`   Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%`);
   
   // ── Generate Report ──────────────────────────────────────────────────────
   
   let report = '';
   report += '=' .repeat(80) + '\n';
-  report += 'ALIBABA CLOUD MODEL STUDIO - COMPLETE TEST REPORT\n';
+  report += 'FAILED MODELS RETEST REPORT\n';
   report += `Generated: ${new Date().toISOString()}\n`;
   report += `Workspace: ${WORKSPACE_ID}\n`;
   report += `Base URL: ${BASE_URL}\n`;
@@ -824,53 +733,30 @@ async function runTests() {
   // Summary
   report += '📊 SUMMARY\n';
   report += '-'.repeat(40) + '\n';
-  report += `  Total Models: ${results.total}\n`;
-  report += `  Tested: ${results.tested}\n`;
-  report += `  ✅ Working: ${results.working.length}\n`;
-  report += `  ❌ Failed: ${results.failed.length}\n`;
+  report += `  Total Models Retested: ${results.total}\n`;
+  report += `  ✅ Now Working: ${results.working.length}\n`;
+  report += `  ❌ Still Failed: ${results.failed.length}\n`;
   report += `  Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%\n`;
   
-  // Working Models by Category
-  report += '\n\n✅ WORKING MODELS BY CATEGORY\n';
+  // Working Models (newly fixed)
+  report += '\n\n✅ NEWLY WORKING MODELS\n';
   report += '-'.repeat(40) + '\n';
-  
-  const categories = ['llm', 'vision', 'multimodal', 'audio', 'embedding'];
-  for (const cat of categories) {
-    const catResults = results[cat];
-    report += `\n${cat.toUpperCase()}: ${catResults.working.length} working\n`;
-    if (catResults.working.length > 0) {
-      for (const m of catResults.working) {
-        report += `    ✅ ${m.id}\n`;
-      }
+  if (results.working.length === 0) {
+    report += '  (none - all models still failing)\n';
+  } else {
+    for (const m of results.working) {
+      report += `    ✅ ${m.id} (${m.category}) - ${m.message}\n`;
     }
   }
   
-  // Failed Models by Category
-  report += '\n\n❌ FAILED MODELS BY CATEGORY\n';
+  // Still Failed Models
+  report += '\n\n❌ STILL FAILED MODELS\n';
   report += '-'.repeat(40) + '\n';
-  
-  for (const cat of categories) {
-    const catResults = results[cat];
-    report += `\n${cat.toUpperCase()}: ${catResults.failed.length} failed\n`;
-    if (catResults.failed.length > 0) {
-      for (const m of catResults.failed) {
-        report += `    ❌ ${m.id} - ${m.error}\n`;
-      }
-    }
-  }
-  
-  // Recommendations
-  report += '\n\n💡 RECOMMENDATIONS\n';
-  report += '-'.repeat(40) + '\n';
-  
-  if (results.working.length > 0) {
-    report += '\n  Use these working models:\n';
-    const topModels = results.working.slice(0, 10);
-    for (const m of topModels) {
-      report += `    ✅ ${m.id} (${m.category})\n`;
-    }
-    if (results.working.length > 10) {
-      report += `    ... and ${results.working.length - 10} more\n`;
+  if (results.failed.length === 0) {
+    report += '  (none - all models now working!)\n';
+  } else {
+    for (const m of results.failed) {
+      report += `    ❌ ${m.id} (${m.category}) - ${m.error}\n`;
     }
   }
   
@@ -879,21 +765,20 @@ async function runTests() {
   report += '=' .repeat(80) + '\n';
   
   // Write to file
-  fs.writeFileSync('test-report-complete.txt', report);
-  console.log('\n📄 Report saved to test-report-complete.txt');
+  fs.writeFileSync('test-report-failed-retest.txt', report);
+  console.log('\n📄 Report saved to test-report-failed-retest.txt');
   
-  // Print short summary
-  console.log('\n' + report.substring(0, 500) + '...\n');
-  console.log('📄 Full report saved to test-report-complete.txt');
+  console.log('\n📄 Full report saved to test-report-failed-retest.txt');
   
   return results;
 }
 
 // ── Run Tests ──────────────────────────────────────────────────────────────
 
-console.log('\n🔍 Alibaba Cloud Model Studio - Complete Model Tester\n');
+console.log('\n🔍 Retesting Previously Failed Models\n');
 console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
 console.log(`   Workspace: ${WORKSPACE_ID}`);
+console.log(`   Models to retest: ${Object.values(FAILED_MODELS).reduce((acc, arr) => acc + arr.length, 0)}`);
 console.log('\n');
 
 runTests().catch(console.error);
