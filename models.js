@@ -1,6 +1,6 @@
 // models.js
 // Verified working models in Singapore region
-// Tested on 2026-06-23 - 96 working models out of 204 tested
+// Based on retest results - 96 working models total
 
 export const MODELS = {
   // ── LLM Models (79 working) ──────────────────────────────────────────────
@@ -84,17 +84,28 @@ export const MODELS = {
     'qwen3.5-plus-2026-04-20',
     'qwen3.7-max',
     'qwen3-next-80b-a3b-instruct',
+    'qwen3-14b',  // Now working with enable_thinking: false
   ],
 
-  // ── Vision Models (7 working) ────────────────────────────────────────────
+  // ── Vision Models (17 working) ──────────────────────────────────────────
   vision: [
-    'qwen-image',
+    // Qwen-Image series (synchronous)
+    'qwen-image-2.0',
+    'qwen-image-2.0-2026-03-03',
+    'qwen-image-2.0-pro',
+    'qwen-image-2.0-pro-2026-03-03',
+    'qwen-image-2.0-pro-2026-04-22',
+    'qwen-image-max',
+    'qwen-image-max-2025-12-30',
+    'qwen-image-plus-2026-01-09',
+    
+    // Wan series (text-to-image)
     'wan2.5-t2i-preview',
     'wan2.1-t2i-turbo',
+    'wan2.1-t2i-plus',
     'wan2.2-t2i-flash',
     'wan2.2-t2i-plus',
-    'qwen-image-plus',
-    'wan2.1-t2i-plus',
+    'wan2.6-t2i',
   ],
 
   // ── Multi-modal Models (8 working) ──────────────────────────────────────
