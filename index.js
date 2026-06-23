@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 3000;
 const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY;
 const ALIBABA_BASE_URL =
   process.env.ALIBABA_BASE_URL ||
-  "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+  "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
 // ── In-memory usage tracking (per model) ─────────────────────────────────────
 // In production, replace this with a database (Redis, PostgreSQL, etc.)
@@ -336,7 +336,7 @@ app.post("/v1/embeddings", async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`\n🚀  Alibaba Cloud Model Studio Proxy`);
   console.log(`   Port     : ${PORT}`);
-  console.log(`   Region   : ap-southeast-1 (Singapore)`);
+  console.log(`   Region   : US/China (dashscope.aliyuncs.com)`);
   console.log(`   Base URL : ${ALIBABA_BASE_URL}`);
   console.log(`   API key  : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
   console.log(`\n   GET  /models              — full model catalogue`);
