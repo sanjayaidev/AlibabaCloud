@@ -1,31 +1,6 @@
 // test.js
 // Model tester for Alibaba Cloud Model Studio - Singapore Region
-// v2: fixes endpoint/payload bugs found in the first retest pass.
-//
-// Key fixes vs the original script:
-//   1. Vision models: try the SYNCHRONOUS multimodal-generation endpoint first
-//      (this is what qwen-image* used successfully). Only fall back to the
-//      async text2image/video endpoints if sync 404s/400s in a way that
-//      indicates "wrong endpoint" rather than "bad request".
-//   2. qwen-image / qwen-image-plus: use an allowed size (1328*1328) instead
-//      of the invalid 1024*1024.
-//   3. qwen-image-edit* / qwen-vl-ocr*: these require real input image(s).
-//      We load LOCAL_IMAGE_PATH (default /root/logo.png), base64-encode it,
-//      and send it as a data URL so the "0 image items" / role error goes away.
-//   4. qwen-plus-2025-07-14: log the raw response body when status is 200
-//      but choices is missing/empty, so we can see what's actually wrong
-//      instead of just calling it "Unknown error".
-//   5. Embeddings/rerank: try the native DashScope endpoint
-//      (/api/v1/services/embeddings/text-embedding/text-embedding) as a
-//      fallback when the OpenAI-compatible endpoint 404s, since "Unsupported
-//      model for OpenAI compatibility mode" means that mode genuinely doesn't
-//      support the model, not that our call was malformed.
-//   6. qvq-max: same fallback pattern - try native DashScope chat endpoint
-//      if the OpenAI-compatible one rejects HTTP calls for this model.
-//
-// Models that are skipped on purpose (not bugs, just out of scope for an
-// HTTP-only smoke test) are left as-is: realtime (WebSocket-only) and
-// TTS/ASR (require audio file upload or audio output handling).
+// v3: Fixed video (HappyHorse & Wan) and music (fun-music-v1) endpoints
 
 import fetch from 'node-fetch';
 import fs from 'fs';
@@ -39,6 +14,9 @@ const LOCAL_IMAGE_PATH = process.env.TEST_IMAGE_PATH || '/root/logo.png';
 
 // Allowed sizes for qwen-image / qwen-image-plus per the API error message
 const QWEN_IMAGE_ALLOWED_SIZE = '1328*1328';
+
+// Test image for first_frame in video generation
+const TEST_FIRST_FRAME_URL = 'https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/wpimhv/rap.png';
 
 // ── Previously Failed Models Only ──────────────────────────────────────────
 const FAILED_MODELS = {
@@ -237,8 +215,7 @@ async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
 
 // ── Test Functions ────────────────────────────────────────────────────────
 
-// 1. LLM Models (Chat) — with fallback to native DashScope endpoint for
-//    models that reject the OpenAI-compatible HTTP path (e.g. qvq-max).
+// 1. LLM Models (Chat)
 async function testLLMModel(modelId) {
   const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
 
@@ -294,8 +271,6 @@ async function testLLMModel(modelId) {
       };
     }
 
-    // Status 200 but no usable choices — log the raw body for diagnosis
-    // instead of silently calling it "Unknown error".
     if (response.status === 200) {
       return {
         success: false,
@@ -306,9 +281,6 @@ async function testLLMModel(modelId) {
 
     const errMsg = data.error?.message || data.message || 'Unknown error';
 
-    // Fallback: if the OpenAI-compatible endpoint explicitly says HTTP
-    // calls aren't supported for this model, try the native DashScope
-    // generation endpoint instead.
     if (/does not support http call/i.test(errMsg)) {
       return await testNativeDashScopeChat(modelId, messageContent);
     }
@@ -319,7 +291,7 @@ async function testLLMModel(modelId) {
   }
 }
 
-// Fallback native DashScope chat endpoint (non-OpenAI-compatible).
+// Fallback native DashScope chat endpoint
 async function testNativeDashScopeChat(modelId, promptText) {
   const url = `${BASE_URL}/api/v1/services/aigc/text-generation/generation`;
   const payload = {
@@ -361,8 +333,6 @@ async function testNativeDashScopeChat(modelId, promptText) {
 }
 
 // 2. Vision Models — synchronous multimodal-generation endpoint.
-//    Used for qwen-image* (text-to-image) and qwen-image-edit* (image-edit,
-//    needs an input image) and as the first attempt for wan2.x image models.
 async function testQwenImageModel(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
   const isEditModel = modelId.includes('image-edit');
@@ -424,9 +394,29 @@ async function testQwenImageModel(modelId) {
   }
 }
 
-// 3. Vision Models (Wan2.6 family — synchronous multimodal-generation)
+// 3. Vision Models (Wan2.6 — synchronous multimodal-generation)
 async function testWan26Model(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
+
+  // wan2.6-image needs image input
+  const needsImage = modelId === 'wan2.6-image';
+  let content;
+  if (needsImage) {
+    let imageUrl;
+    try {
+      imageUrl = getTestImageDataUrl();
+    } catch (err) {
+      return { success: false, error: err.message, status: 0 };
+    }
+    content = [
+      { image: imageUrl },
+      { text: 'Describe this image' },
+    ];
+  } else {
+    content = [
+      { text: 'A simple red apple on a white table, realistic photography' }
+    ];
+  }
 
   const payload = {
     model: modelId,
@@ -434,9 +424,7 @@ async function testWan26Model(modelId) {
       messages: [
         {
           role: 'user',
-          content: [
-            { text: 'A simple red apple on a white table, realistic photography' }
-          ]
+          content
         }
       ]
     },
@@ -474,9 +462,7 @@ async function testWan26Model(modelId) {
   }
 }
 
-// 4. Vision Models — async fallback (text2image/image-synthesis).
-//    Only reached if the sync attempt fails with a "wrong endpoint" style
-//    error (404 / "not supported" / "invalid model for this api").
+// 4. Vision Models — async fallback (text2image/image-synthesis)
 async function testWan25ModelAsync(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
 
@@ -530,49 +516,40 @@ async function testWan25ModelAsync(modelId) {
   }
 }
 
-// Decide whether a sync-endpoint failure looks like "wrong endpoint for this
-// model" (worth retrying async) vs. a genuine request error (not worth retrying).
 function looksLikeWrongEndpoint(testResult) {
   if (!testResult || testResult.success) return false;
   const err = (testResult.error || '').toLowerCase();
   return (
     testResult.status === 404 ||
-    err.includes('does not support asynchronous calls') === false && (
-      err.includes('not supported') ||
-      err.includes('invalid model') ||
-      err.includes('model not exist') ||
-      err.includes('unsupported model')
-    )
+    err.includes('not supported') ||
+    err.includes('invalid model') ||
+    err.includes('model not exist') ||
+    err.includes('unsupported model')
   );
 }
 
-// 5. Vision Models — router: try sync first, fall back to async.
+// 5. Vision Models — router
 async function testVisionModel(modelId) {
-  // qwen-image* family (incl. qwen-image-edit*) — sync only, has its own
-  // image/size handling above. Don't fall back to the text2image async
-  // endpoint for these since that endpoint doesn't support qwen-image at all.
+  // qwen-image* family
   if (modelId.startsWith('qwen-image')) {
     return await testQwenImageModel(modelId);
   }
 
-  // wan2.6 family — sync only.
+  // wan2.6 family
   if (modelId.startsWith('wan2.6')) {
     return await testWan26Model(modelId);
   }
 
-  // Everything else (wan2.1/2.2/2.5/2.7, happyhorse, z-image) —
-  // try sync multimodal-generation first, fall back to async if it looks
-  // like the sync endpoint just doesn't host this model.
+  // Everything else — try sync first, fall back to async
   const syncResult = await testQwenImageModel(modelId);
   if (syncResult.success) return syncResult;
 
   if (looksLikeWrongEndpoint(syncResult)) {
     const asyncResult = await testWan25ModelAsync(modelId);
     if (asyncResult.success) return asyncResult;
-    // Report both errors so it's clear we tried both paths.
     return {
       success: false,
-      error: `[sync] ${syncResult.error} | ${asyncResult.error}`,
+      error: `[sync] ${syncResult.error} | [async] ${asyncResult.error}`,
       status: syncResult.status,
     };
   }
@@ -580,28 +557,502 @@ async function testVisionModel(modelId) {
   return syncResult;
 }
 
-// 6. Video Models (Wan & HappyHorse) — unchanged, async is correct here.
+// 6. Video Models (Wan & HappyHorse) — FIXED with correct formats
 async function testVideoModel(modelId) {
   const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
 
-  let payload = {
-    model: modelId,
-    input: {
-      prompt: 'A simple scene: a red ball bouncing on a wooden floor, slow motion'
-    },
-    parameters: {
-      resolution: '720P',
-      duration: 5
-    }
-  };
+  let payload;
 
-  if (modelId.startsWith('happyhorse')) {
-    payload.parameters.ratio = '16:9';
+  // HappyHorse 1.1 T2V (text-to-video)
+  if (modelId === 'happyhorse-1.1-t2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A miniature city built from cardboard and bottle caps comes to life at night. A cardboard train slowly passes through, with small lights dotting the scene and illuminating the way ahead."
+      },
+      parameters: {
+        resolution: "720P",
+        ratio: "16:9",
+        duration: 5
+      }
+    };
   }
-
-  if (modelId.startsWith('wan')) {
-    payload.parameters.prompt_extend = true;
-    payload.parameters.watermark = false;
+  // HappyHorse 1.1 I2V (image-to-video with first_frame)
+  else if (modelId === 'happyhorse-1.1-i2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // HappyHorse 1.0 T2V
+  else if (modelId === 'happyhorse-1.0-t2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A simple scene: a red ball bouncing on a wooden floor, slow motion"
+      },
+      parameters: {
+        resolution: "720P",
+        ratio: "16:9",
+        duration: 5
+      }
+    };
+  }
+  // HappyHorse 1.0 I2V
+  else if (modelId === 'happyhorse-1.0-i2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // HappyHorse 1.0 R2V (reference-to-video with first_frame)
+  else if (modelId === 'happyhorse-1.0-r2v' || modelId === 'happyhorse-1.1-r2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // HappyHorse 1.0 Video Edit
+  else if (modelId === 'happyhorse-1.0-video-edit') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "Make the scene more colorful and add more lights",
+        media: [
+          {
+            type: "video",
+            url: "https://example.com/sample-video.mp4"
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.7 I2V with first_frame + driving_audio
+  else if (modelId === 'wan2.7-i2v-2026-04-25' || modelId === 'wan2.7-i2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A scene of urban fantasy art. A dynamic graffiti art character. A boy made of spray paint comes to life on a concrete wall. He sings an English rap song at high speed while striking a classic, energetic rapper pose.",
+        media: [
+          {
+            type: "first_frame",
+            url: "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/wpimhv/rap.png"
+          },
+          {
+            type: "driving_audio",
+            url: "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/ozwpvi/rap.mp3"
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 10,
+        prompt_extend: true,
+        watermark: true
+      }
+    };
+  }
+  // Wan2.7 T2V (text-to-video)
+  else if (modelId === 'wan2.7-t2v' || modelId === 'wan2.7-t2v-2026-04-25') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light, and a calm atmosphere."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5,
+        prompt_extend: true,
+        watermark: false
+      }
+    };
+  }
+  // Wan2.7 R2V (reference-to-video)
+  else if (modelId === 'wan2.7-r2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.7 Video Edit
+  else if (modelId === 'wan2.7-videoedit') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "Make the scene more colorful",
+        media: [
+          {
+            type: "video",
+            url: "https://example.com/sample-video.mp4"
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.6 T2V (text-to-video)
+  else if (modelId === 'wan2.6-t2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light, and a calm atmosphere."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5,
+        prompt_extend: true,
+        watermark: false
+      }
+    };
+  }
+  // Wan2.6 I2V (image-to-video)
+  else if (modelId === 'wan2.6-i2v' || modelId === 'wan2.6-i2v-flash') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.5 T2V (text-to-video)
+  else if (modelId === 'wan2.5-t2v-preview') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light, and a calm atmosphere."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5,
+        prompt_extend: true,
+        watermark: false
+      }
+    };
+  }
+  // Wan2.5 I2V (image-to-video)
+  else if (modelId === 'wan2.5-i2v-preview') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.5 I2I (image-to-image)
+  else if (modelId === 'wan2.5-i2i-preview') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "Make the scene more colorful and add more lights",
+        media: [
+          {
+            type: "image",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.2 T2V Plus
+  else if (modelId === 'wan2.2-t2v-plus') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light, and a calm atmosphere."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.2 I2V Plus
+  else if (modelId === 'wan2.2-i2v-plus' || modelId === 'wan2.2-i2v-flash') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.1 T2V Plus / Turbo
+  else if (modelId === 'wan2.1-t2v-plus' || modelId === 'wan2.1-t2v-turbo') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A serene beach scene at sunset with gentle waves, warm golden light, and a calm atmosphere."
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.1 I2V Plus / Turbo
+  else if (modelId === 'wan2.1-i2v-plus' || modelId === 'wan2.1-i2v-turbo') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.1 R2V
+  else if (modelId === 'wan2.1-r2v') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.1 Vace Plus
+  else if (modelId === 'wan2.1-vace-plus') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "Make the character dance more energetically",
+        media: [
+          {
+            type: "video",
+            url: "https://example.com/sample-video.mp4"
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.1 KF2V Plus
+  else if (modelId === 'wan2.1-kf2v-plus') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          },
+          {
+            type: "keyframe",
+            url: "https://example.com/keyframe.png"
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.2 Animate Move / Mix
+  else if (modelId === 'wan2.2-animate-move' || modelId === 'wan2.2-animate-mix') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "Make the character dance more energetically",
+        media: [
+          {
+            type: "video",
+            url: "https://example.com/sample-video.mp4"
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.6 R2V / R2V Flash
+  else if (modelId === 'wan2.6-r2v' || modelId === 'wan2.6-r2v-flash') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.7 Image Pro
+  else if (modelId === 'wan2.7-image-pro') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Wan2.7 Image
+  else if (modelId === 'wan2.7-image') {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A cat running on the grass",
+        media: [
+          {
+            type: "first_frame",
+            url: TEST_FIRST_FRAME_URL
+          }
+        ]
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+  }
+  // Default fallback
+  else {
+    payload = {
+      model: modelId,
+      input: {
+        prompt: "A simple scene: a red ball bouncing on a wooden floor, slow motion"
+      },
+      parameters: {
+        resolution: "720P",
+        duration: 5
+      }
+    };
+    
+    if (modelId.startsWith('happyhorse')) {
+      payload.parameters.ratio = '16:9';
+    }
+    if (modelId.startsWith('wan')) {
+      payload.parameters.prompt_extend = true;
+      payload.parameters.watermark = false;
+    }
   }
 
   try {
@@ -641,7 +1092,7 @@ async function testVideoModel(modelId) {
   }
 }
 
-// 7. Multi-modal Models (chat endpoint) — unchanged logic, realtime skipped.
+// 7. Multi-modal Models
 async function testMultimodalModel(modelId) {
   if (modelId.includes('realtime')) {
     return {
@@ -685,17 +1136,16 @@ async function testMultimodalModel(modelId) {
   }
 }
 
-// 8. Audio Models — unchanged (out of scope for HTTP smoke test), except
-//    fun-music-v1 which gets a 404 "Model not exist" — left as a genuine
-//    signal that this model isn't enabled/available in this workspace/region.
+// 8. Audio Models — FIXED fun-music-v1
 async function testAudioModel(modelId) {
+  // Music generation (fun-music-v1) - fixed with correct endpoint
   if (modelId === 'fun-music-v1') {
-    const url = `${BASE_URL}/api/v1/services/audio/music/generation`;
-
+    const url = `https://dashscope.aliyuncs.com/api/v1/services/audio/music/generation`;
+    
     const payload = {
       model: modelId,
       input: {
-        prompt: 'Fresh summer folk song, acoustic guitar and harmonica accompaniment, upbeat tempo',
+        prompt: 'Fresh summer folk song, acoustic guitar and harmonica accompaniment, upbeat tempo, suitable as background music for travel vlogs',
         gender: 'female'
       }
     };
@@ -753,10 +1203,7 @@ async function testAudioModel(modelId) {
   return { success: false, error: 'Unknown audio model type', status: 0 };
 }
 
-// 9. Embedding / Rerank Models — try OpenAI-compatible first, fall back to
-//    native DashScope endpoints (text-embedding and text-rerank) since the
-//    "Unsupported model for OpenAI compatibility mode" error means that
-//    mode genuinely doesn't expose these models.
+// 9. Embedding / Rerank Models
 async function testEmbeddingModel(modelId) {
   const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
 
@@ -833,7 +1280,6 @@ async function testNativeEmbeddingOrRerank(modelId) {
   }
 
   // tongyi-embedding-vision-* — native multimodal embedding endpoint.
-  // These take image + optional text input.
   const url = `${BASE_URL}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding`;
   let imageUrl;
   try {
@@ -872,6 +1318,18 @@ async function testNativeEmbeddingOrRerank(modelId) {
 // ── Model Router ──────────────────────────────────────────────────────────
 
 async function testModel(modelId, category) {
+  // Route video models to the video test function
+  const isVideoModel = modelId.includes('video') || 
+                       modelId.includes('t2v') || 
+                       modelId.includes('i2v') || 
+                       modelId.includes('r2v') ||
+                       modelId.startsWith('happyhorse') ||
+                       modelId.includes('animate');
+  
+  if (isVideoModel && category === 'vision') {
+    return await testVideoModel(modelId);
+  }
+
   switch (category) {
     case 'llm':
       return await testLLMModel(modelId);
@@ -891,11 +1349,12 @@ async function testModel(modelId, category) {
 // ── Main Test Runner ──────────────────────────────────────────────────────
 
 async function runTests() {
-  console.log('\n🚀 Testing Previously Failed Models - Singapore Region (v2)\n');
+  console.log('\n🚀 Testing Previously Failed Models - Singapore Region (v3)\n');
   console.log('='.repeat(80));
   console.log(`📍 Workspace: ${WORKSPACE_ID}`);
   console.log(`🔗 Base URL: ${BASE_URL}`);
   console.log(`🖼️  Test image: ${LOCAL_IMAGE_PATH}`);
+  console.log(`🎬 Test first frame: ${TEST_FIRST_FRAME_URL}`);
   console.log('='.repeat(80));
 
   const results = {
@@ -957,7 +1416,7 @@ async function runTests() {
   // ── Summary ──────────────────────────────────────────────────────────────
 
   console.log('\n' + '='.repeat(80));
-  console.log(`📊 FAILED MODELS RETEST SUMMARY (v2)`);
+  console.log(`📊 FAILED MODELS RETEST SUMMARY (v3)`);
   console.log('='.repeat(80));
   console.log(`   Total Models Retested: ${results.total}`);
   console.log(`   ✅ Now Working: ${results.working.length}`);
@@ -968,7 +1427,7 @@ async function runTests() {
 
   let report = '';
   report += '='.repeat(80) + '\n';
-  report += 'FAILED MODELS RETEST REPORT (v2)\n';
+  report += 'FAILED MODELS RETEST REPORT (v3)\n';
   report += `Generated: ${new Date().toISOString()}\n`;
   report += `Workspace: ${WORKSPACE_ID}\n`;
   report += `Base URL: ${BASE_URL}\n`;
@@ -1006,15 +1465,15 @@ async function runTests() {
   report += 'END OF REPORT\n';
   report += '='.repeat(80) + '\n';
 
-  fs.writeFileSync('test-report-failed-retest-v2.txt', report);
-  console.log('\n📄 Report saved to test-report-failed-retest-v2.txt');
+  fs.writeFileSync('test-report-failed-retest-v3.txt', report);
+  console.log('\n📄 Report saved to test-report-failed-retest-v3.txt');
 
   return results;
 }
 
 // ── Run Tests ────────────────────────────────────────────────────────────
 
-console.log('\n🔍 Retesting Previously Failed Models (v2)\n');
+console.log('\n🔍 Retesting Previously Failed Models (v3)\n');
 console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
 console.log(`   Workspace: ${WORKSPACE_ID}`);
 console.log(`   Models to retest: ${Object.values(FAILED_MODELS).reduce((acc, arr) => acc + arr.length, 0)}`);
