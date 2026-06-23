@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { MODELS, getModelById } from "./models.js";
+import { MODELS, REGIONS, getModelsByRegion, getRegionConfig, getBaseUrl, getModelById } from "./models.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fetch from "node-fetch";
@@ -14,9 +14,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY;
 
-// ── Base URLs for US (Virginia) Region ──────────────────────────────────────
-// US Virginia: https://dashscope-us.aliyuncs.com
-const ALIBABA_BASE_URL = "https://dashscope-us.aliyuncs.com";
+// Default region
+const DEFAULT_REGION = process.env.ALIBABA_DEFAULT_REGION || 'us';
 
 // ── Multer (in-memory file uploads) ──────────────────────────────────────────
 const upload = multer({ 
@@ -27,10 +26,12 @@ const upload = multer({
 // ── In-memory usage tracking ──────────────────────────────────────────────────
 const usageTracker = new Map();
 
-function getUsageRecord(modelId) {
-  if (!usageTracker.has(modelId)) {
-    usageTracker.set(modelId, {
+function getUsageRecord(modelId, region) {
+  const key = `${region}:${modelId}`;
+  if (!usageTracker.has(key)) {
+    usageTracker.set(key, {
       modelId,
+      region,
       totalRequests: 0,
       totalInputTokens: 0,
       totalOutputTokens: 0,
@@ -39,11 +40,11 @@ function getUsageRecord(modelId) {
       errors: 0,
     });
   }
-  return usageTracker.get(modelId);
+  return usageTracker.get(key);
 }
 
-function updateUsage(modelId, inputTokens = 0, outputTokens = 0) {
-  const r = getUsageRecord(modelId);
+function updateUsage(modelId, region, inputTokens = 0, outputTokens = 0) {
+  const r = getUsageRecord(modelId, region);
   r.totalRequests += 1;
   r.totalInputTokens += inputTokens;
   r.totalOutputTokens += outputTokens;
@@ -52,17 +53,14 @@ function updateUsage(modelId, inputTokens = 0, outputTokens = 0) {
   return r;
 }
 
-function recordError(modelId) {
-  const r = getUsageRecord(modelId);
+function recordError(modelId, region) {
+  const r = getUsageRecord(modelId, region);
   r.errors += 1;
   return r;
 }
 
 function getAllUsage() {
-  return [...usageTracker.values()].map((record) => {
-    const model = getModelById(record.modelId);
-    return { ...record, modelName: model?.name || record.modelId, category: model?.category || "unknown" };
-  });
+  return [...usageTracker.values()];
 }
 
 // ── Auth helper ───────────────────────────────────────────────────────────────
@@ -81,11 +79,22 @@ function aliHeaders(extra = {}) {
   };
 }
 
+// ── Region helper ─────────────────────────────────────────────────────────────
+function getRegionFromRequest(req) {
+  const region = req.headers['x-region'] || req.query.region || req.body?.region || DEFAULT_REGION;
+  return region;
+}
+
+function getBaseUrlForRequest(req) {
+  const regionId = getRegionFromRequest(req);
+  return getBaseUrl(regionId);
+}
+
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.use(cors({
   origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : "*",
   methods: ["GET", "POST", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Region"],
 }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -99,58 +108,72 @@ app.get("/", (req, res) => {
   res.json({
     name: "Sanjay AI Hub — Alibaba Cloud Model Studio Proxy",
     version: "2.0.0",
-    region: "US (Virginia)",
-    baseUrl: ALIBABA_BASE_URL,
-    endpoints: {
-      health:      "GET  /health",
-      models:      "GET  /models",
-      usage:       "GET  /usage",
-      chat:        "POST /v1/chat/completions",
-      embeddings:  "POST /v1/embeddings",
-      asr:         "POST /v1/audio/transcriptions",
-      tts:         "POST /v1/audio/speech",
-      imageGen:    "POST /v1/images/generations",
-      videoGen:    "POST /v1/videos/generations",
-    },
+    regions: Object.keys(REGIONS).map(key => ({
+      id: key,
+      name: REGIONS[key].name,
+      baseUrl: getBaseUrl(key),
+    })),
+    defaultRegion: DEFAULT_REGION,
   });
 });
 
 // ── Health ────────────────────────────────────────────────────────────────────
 app.get("/health", (req, res) => {
+  const region = getRegionFromRequest(req);
   res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
     apiKeyConfigured: !!ALIBABA_API_KEY,
-    region: "US (Virginia)",
-    baseUrl: ALIBABA_BASE_URL,
+    region: region,
+    baseUrl: getBaseUrl(region),
   });
+});
+
+// ── Regions ──────────────────────────────────────────────────────────────────
+app.get("/regions", (req, res) => {
+  const regionList = Object.keys(REGIONS).map(key => ({
+    id: key,
+    name: REGIONS[key].name,
+    baseUrl: getBaseUrl(key),
+    requiresWorkspace: REGIONS[key].requiresWorkspace,
+    description: REGIONS[key].description,
+  }));
+  res.json(regionList);
 });
 
 // ── Model catalogue ───────────────────────────────────────────────────────────
 app.get("/models", (req, res) => {
+  const regionId = getRegionFromRequest(req);
   const { category } = req.query;
-  let list = MODELS;
+  let list = getModelsByRegion(regionId);
   if (category) {
     list = list.filter((m) => m.category.toLowerCase() === category.toLowerCase());
   }
-  res.json(list);
+  res.json({
+    region: regionId,
+    total: list.length,
+    models: list,
+  });
 });
 
 app.get("/models/:id", (req, res) => {
-  const model = getModelById(req.params.id);
-  if (!model) return res.status(404).json({ error: `Model '${req.params.id}' not found` });
-  res.json(model);
+  const regionId = getRegionFromRequest(req);
+  const model = getModelById(req.params.id, regionId);
+  if (!model) return res.status(404).json({ error: `Model '${req.params.id}' not found in region ${regionId}` });
+  res.json({ region: regionId, ...model });
 });
 
 // ── Usage ─────────────────────────────────────────────────────────────────────
 app.get("/usage", (req, res) => {
-  const { modelId } = req.query;
+  const { modelId, region } = req.query;
+  const regionId = region || getRegionFromRequest(req);
+  
   if (modelId) {
-    const record = getUsageRecord(modelId);
-    const model  = getModelById(modelId);
-    return res.json({ ...record, modelName: model?.name || modelId, category: model?.category || "unknown" });
+    const record = getUsageRecord(modelId, regionId);
+    return res.json(record);
   }
-  res.json({ totalModels: usageTracker.size, usage: getAllUsage() });
+  const allUsage = getAllUsage().filter(u => u.region === regionId);
+  res.json({ totalModels: allUsage.length, usage: allUsage });
 });
 
 // ── /v1/chat/completions ──────────────────────────────────────────────────────
@@ -161,11 +184,14 @@ app.post("/v1/chat/completions", async (req, res) => {
   if (!model)    return res.status(400).json({ error: "model is required" });
   if (!messages) return res.status(400).json({ error: "messages is required" });
 
-  const modelInfo = getModelById(model);
-  console.log(`➜ chat  model=${model}  stream=${stream}`);
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
+  const modelInfo = getModelById(model, regionId);
+  
+  console.log(`➜ chat  region=${regionId}  model=${model}  stream=${stream}`);
 
   try {
-    const upstreamRes = await fetch(`${ALIBABA_BASE_URL}/compatible-mode/v1/chat/completions`, {
+    const upstreamRes = await fetch(`${baseUrl}/compatible-mode/v1/chat/completions`, {
       method: "POST",
       headers: aliHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ model, messages, stream, ...options }),
@@ -175,7 +201,7 @@ app.post("/v1/chat/completions", async (req, res) => {
       if (!upstreamRes.ok) {
         const errText = await upstreamRes.text();
         console.error(`❌ upstream ${upstreamRes.status}:`, errText);
-        recordError(model);
+        recordError(model, regionId);
         res.status(upstreamRes.status).set("Content-Type", "application/json").send(errText);
         return;
       }
@@ -192,7 +218,7 @@ app.post("/v1/chat/completions", async (req, res) => {
       upstreamRes.body.on("end",  () => res.end());
       upstreamRes.body.on("error", (err) => {
         console.error("❌ stream error:", err.message);
-        recordError(model);
+        recordError(model, regionId);
         res.end();
       });
       return;
@@ -200,17 +226,17 @@ app.post("/v1/chat/completions", async (req, res) => {
 
     const data = await upstreamRes.json();
     if (!upstreamRes.ok) {
-      recordError(model);
+      recordError(model, regionId);
       console.error(`❌ upstream ${upstreamRes.status}:`, data);
       return res.status(upstreamRes.status).json(data);
     }
 
     const usage = data.usage || {};
-    updateUsage(model, usage.prompt_tokens || 0, usage.completion_tokens || 0);
+    updateUsage(model, regionId, usage.prompt_tokens || 0, usage.completion_tokens || 0);
     console.log(`✓ chat ok  tokens=${usage.total_tokens || 0}`);
     res.json(data);
   } catch (err) {
-    recordError(model);
+    recordError(model, regionId);
     console.error("❌ chat error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
@@ -224,10 +250,13 @@ app.post("/v1/embeddings", async (req, res) => {
   if (!model) return res.status(400).json({ error: "model is required" });
   if (!input) return res.status(400).json({ error: "input is required" });
 
-  console.log(`➜ embeddings  model=${model}`);
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
+  
+  console.log(`➜ embeddings  region=${regionId}  model=${model}`);
 
   try {
-    const upstreamRes = await fetch(`${ALIBABA_BASE_URL}/compatible-mode/v1/embeddings`, {
+    const upstreamRes = await fetch(`${baseUrl}/compatible-mode/v1/embeddings`, {
       method: "POST",
       headers: aliHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ model, input, ...options }),
@@ -235,17 +264,17 @@ app.post("/v1/embeddings", async (req, res) => {
 
     const data = await upstreamRes.json();
     if (!upstreamRes.ok) {
-      recordError(model);
+      recordError(model, regionId);
       console.error(`❌ upstream ${upstreamRes.status}:`, data);
       return res.status(upstreamRes.status).json(data);
     }
 
     const tokens = data.usage?.total_tokens || 0;
-    updateUsage(model, tokens, 0);
+    updateUsage(model, regionId, tokens, 0);
     console.log(`✓ embeddings ok  tokens=${tokens}`);
     res.json(data);
   } catch (err) {
-    recordError(model);
+    recordError(model, regionId);
     console.error("❌ embeddings error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
@@ -257,10 +286,12 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
 
   const model = req.body.model || "qwen3-asr-flash";
   const language = req.body.language || "auto";
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
 
   if (!req.file) return res.status(400).json({ error: "file is required" });
 
-  console.log(`➜ ASR  model=${model}  file=${req.file.originalname}`);
+  console.log(`➜ ASR  region=${regionId}  model=${model}  file=${req.file.originalname}`);
 
   try {
     const form = new FormData();
@@ -272,7 +303,7 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
     if (language && language !== "auto") form.append("language", language);
 
     const upstreamRes = await fetch(
-      `${ALIBABA_BASE_URL}/api/v1/services/audio/asr/transcription`,
+      `${baseUrl}/api/v1/services/audio/asr/transcription`,
       {
         method: "POST",
         headers: { ...aliHeaders(), ...form.getHeaders() },
@@ -282,17 +313,17 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
 
     const data = await upstreamRes.json();
     if (!upstreamRes.ok) {
-      recordError(model);
+      recordError(model, regionId);
       console.error(`❌ ASR ${upstreamRes.status}:`, data);
       return res.status(upstreamRes.status).json(data);
     }
 
     const text = data.output?.results?.[0]?.transcription || data.output?.text || data.text || "";
-    updateUsage(model, 0, 0);
+    updateUsage(model, regionId, 0, 0);
     console.log(`✓ ASR ok  chars=${text.length}`);
     res.json({ text, raw: data });
   } catch (err) {
-    recordError(model);
+    recordError(model, regionId);
     console.error("❌ ASR error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
@@ -305,11 +336,14 @@ app.post("/v1/audio/speech", async (req, res) => {
   const { model = "qwen3-tts", input, voice = "longhua", speed = 1.0, format = "mp3" } = req.body;
   if (!input) return res.status(400).json({ error: "input is required" });
 
-  console.log(`➜ TTS  model=${model}  chars=${input.length}`);
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
+
+  console.log(`➜ TTS  region=${regionId}  model=${model}  chars=${input.length}`);
 
   try {
     const upstreamRes = await fetch(
-      `${ALIBABA_BASE_URL}/api/v1/services/audio/tts/call`,
+      `${baseUrl}/api/v1/services/audio/tts/call`,
       {
         method: "POST",
         headers: aliHeaders({ "Content-Type": "application/json" }),
@@ -323,7 +357,7 @@ app.post("/v1/audio/speech", async (req, res) => {
 
     if (!upstreamRes.ok) {
       const errData = await upstreamRes.json().catch(() => ({}));
-      recordError(model);
+      recordError(model, regionId);
       console.error(`❌ TTS ${upstreamRes.status}:`, errData);
       return res.status(upstreamRes.status).json(errData);
     }
@@ -332,14 +366,14 @@ app.post("/v1/audio/speech", async (req, res) => {
     res.set("Content-Type", contentType);
 
     upstreamRes.body.on("data",  (chunk) => res.write(chunk));
-    upstreamRes.body.on("end",   () => { updateUsage(model, 0, 0); res.end(); });
+    upstreamRes.body.on("end",   () => { updateUsage(model, regionId, 0, 0); res.end(); });
     upstreamRes.body.on("error", (err) => {
-      recordError(model);
+      recordError(model, regionId);
       console.error("❌ TTS stream error:", err.message);
       res.end();
     });
   } catch (err) {
-    recordError(model);
+    recordError(model, regionId);
     console.error("❌ TTS error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
@@ -352,11 +386,14 @@ app.post("/v1/images/generations", async (req, res) => {
   const { model = "wan2.5-t2i-preview", prompt, n = 1, size = "1024*1024" } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  console.log(`➜ image gen  model=${model}  size=${size}`);
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
+
+  console.log(`➜ image gen  region=${regionId}  model=${model}  size=${size}`);
 
   try {
     const submitRes = await fetch(
-      `${ALIBABA_BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`,
+      `${baseUrl}/api/v1/services/aigc/text2image/image-synthesis`,
       {
         method: "POST",
         headers: aliHeaders({
@@ -373,30 +410,29 @@ app.post("/v1/images/generations", async (req, res) => {
 
     const submitData = await submitRes.json();
     if (!submitRes.ok) {
-      recordError(model);
+      recordError(model, regionId);
       console.error(`❌ image submit ${submitRes.status}:`, submitData);
       return res.status(submitRes.status).json(submitData);
     }
 
     const taskId = submitData.output?.task_id;
     if (!taskId) {
-      recordError(model);
+      recordError(model, regionId);
       return res.status(502).json({ error: "No task_id in response", raw: submitData });
     }
 
-    // Poll for result (max 60 seconds)
-    const result = await pollTask(taskId);
+    const result = await pollTask(taskId, regionId);
     if (result.error) {
-      recordError(model);
+      recordError(model, regionId);
       return res.status(500).json(result);
     }
 
     const images = (result.output?.results || []).map((r) => ({ url: r.url }));
-    updateUsage(model, 0, 0);
+    updateUsage(model, regionId, 0, 0);
     console.log(`✓ image gen ok  count=${images.length}`);
     res.json({ created: Math.floor(Date.now() / 1000), data: images });
   } catch (err) {
-    recordError(model);
+    recordError(model, regionId);
     console.error("❌ image gen error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
@@ -409,11 +445,14 @@ app.post("/v1/videos/generations", async (req, res) => {
   const { model = "wan2.5-t2v-preview", prompt, duration = 5, resolution = "720p" } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  console.log(`➜ video gen  model=${model}  duration=${duration}s`);
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
+
+  console.log(`➜ video gen  region=${regionId}  model=${model}  duration=${duration}s`);
 
   try {
     const submitRes = await fetch(
-      `${ALIBABA_BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`,
+      `${baseUrl}/api/v1/services/aigc/video-generation/video-synthesis`,
       {
         method: "POST",
         headers: aliHeaders({
@@ -430,20 +469,20 @@ app.post("/v1/videos/generations", async (req, res) => {
 
     const submitData = await submitRes.json();
     if (!submitRes.ok) {
-      recordError(model);
+      recordError(model, regionId);
       console.error(`❌ video submit ${submitRes.status}:`, submitData);
       return res.status(submitRes.status).json(submitData);
     }
 
     const taskId = submitData.output?.task_id;
     if (!taskId) {
-      recordError(model);
+      recordError(model, regionId);
       return res.status(502).json({ error: "No task_id in response", raw: submitData });
     }
 
     res.json({ task_id: taskId, status: "PENDING", output: { task_id: taskId, task_status: "PENDING" } });
   } catch (err) {
-    recordError(model);
+    recordError(model, regionId);
     console.error("❌ video gen error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
@@ -454,10 +493,12 @@ app.get("/v1/videos/task/:taskId", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
   const { taskId } = req.params;
+  const regionId = getRegionFromRequest(req);
+  const baseUrl = getBaseUrl(regionId);
 
   try {
     const pollRes = await fetch(
-      `${ALIBABA_BASE_URL}/api/v1/tasks/${taskId}`,
+      `${baseUrl}/api/v1/tasks/${taskId}`,
       { headers: aliHeaders() }
     );
 
@@ -484,11 +525,13 @@ app.get("/v1/videos/task/:taskId", async (req, res) => {
 });
 
 // ── Shared poll helper ────────────────────────────────────────────────────────
-async function pollTask(taskId, maxAttempts = 30, intervalMs = 2000) {
+async function pollTask(taskId, regionId, maxAttempts = 30, intervalMs = 2000) {
+  const baseUrl = getBaseUrl(regionId);
+  
   for (let i = 0; i < maxAttempts; i++) {
     await new Promise((r) => setTimeout(r, intervalMs));
     try {
-      const pollRes = await fetch(`${ALIBABA_BASE_URL}/api/v1/tasks/${taskId}`, { 
+      const pollRes = await fetch(`${baseUrl}/api/v1/tasks/${taskId}`, { 
         headers: aliHeaders() 
       });
       const pollData = await pollRes.json();
@@ -514,11 +557,24 @@ app.use((req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`\n🚀  Sanjay AI Hub — Alibaba Cloud Model Studio Proxy`);
   console.log(`   Port        : ${PORT}`);
-  console.log(`   Base URL    : ${ALIBABA_BASE_URL}`);
-  console.log(`   Region      : US (Virginia)`);
   console.log(`   API key     : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
-  console.log(`\n   Models loaded: ${MODELS.length}`);
-  console.log(`   Categories: ${[...new Set(MODELS.map(m => m.category))].join(', ')}`);
+  console.log(`   Default region: ${DEFAULT_REGION}`);
+  console.log(`\n   Regions:`);
+  Object.keys(REGIONS).forEach(key => {
+    console.log(`     ${key}: ${REGIONS[key].name} -> ${getBaseUrl(key)}`);
+  });
+  console.log(`\n   Endpoints:`);
+  console.log(`   GET  /regions`);
+  console.log(`   GET  /health`);
+  console.log(`   GET  /models`);
+  console.log(`   GET  /usage`);
+  console.log(`   POST /v1/chat/completions   (streaming ✓)`);
+  console.log(`   POST /v1/embeddings`);
+  console.log(`   POST /v1/audio/transcriptions`);
+  console.log(`   POST /v1/audio/speech`);
+  console.log(`   POST /v1/images/generations`);
+  console.log(`   POST /v1/videos/generations`);
+  console.log(`   GET  /v1/videos/task/:id\n`);
 });
 
 process.on("uncaughtException",    (err) => console.error("Uncaught Exception:", err));
