@@ -12,9 +12,14 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY;
 
-// Default region
+// ── API Keys per region ──────────────────────────────────────────────────────
+// Each region needs its own API key
+const API_KEYS = {
+  us: process.env.ALIBABA_API_KEY_US || process.env.ALIBABA_API_KEY,
+  singapore: process.env.ALIBABA_API_KEY_SINGAPORE || process.env.ALIBABA_API_KEY,
+};
+
 const DEFAULT_REGION = process.env.ALIBABA_DEFAULT_REGION || 'us';
 
 // ── Multer (in-memory file uploads) ──────────────────────────────────────────
@@ -64,17 +69,31 @@ function getAllUsage() {
 }
 
 // ── Auth helper ───────────────────────────────────────────────────────────────
-function requireApiKey(req, res) {
-  if (!ALIBABA_API_KEY) {
-    res.status(500).json({ error: "ALIBABA_API_KEY is not configured on this server." });
+function getApiKeyForRegion(regionId) {
+  const key = API_KEYS[regionId];
+  if (!key) {
+    return null;
+  }
+  return key;
+}
+
+function requireApiKey(req, res, regionId) {
+  const key = getApiKeyForRegion(regionId);
+  if (!key) {
+    res.status(500).json({ 
+      error: `ALIBABA_API_KEY is not configured for region: ${regionId}`,
+      region: regionId,
+      availableRegions: Object.keys(API_KEYS).filter(r => API_KEYS[r])
+    });
     return false;
   }
   return true;
 }
 
-function aliHeaders(extra = {}) {
+function aliHeaders(regionId, extra = {}) {
+  const key = getApiKeyForRegion(regionId);
   return {
-    Authorization: `Bearer ${ALIBABA_API_KEY}`,
+    Authorization: `Bearer ${key}`,
     ...extra,
   };
 }
@@ -112,6 +131,7 @@ app.get("/", (req, res) => {
       id: key,
       name: REGIONS[key].name,
       baseUrl: getBaseUrl(key),
+      apiKeyConfigured: !!API_KEYS[key],
     })),
     defaultRegion: DEFAULT_REGION,
   });
@@ -120,12 +140,14 @@ app.get("/", (req, res) => {
 // ── Health ────────────────────────────────────────────────────────────────────
 app.get("/health", (req, res) => {
   const region = getRegionFromRequest(req);
+  const key = getApiKeyForRegion(region);
   res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
-    apiKeyConfigured: !!ALIBABA_API_KEY,
     region: region,
     baseUrl: getBaseUrl(region),
+    apiKeyConfigured: !!key,
+    regions: Object.keys(API_KEYS).filter(r => API_KEYS[r]),
   });
 });
 
@@ -137,6 +159,7 @@ app.get("/regions", (req, res) => {
     baseUrl: getBaseUrl(key),
     requiresWorkspace: REGIONS[key].requiresWorkspace,
     description: REGIONS[key].description,
+    apiKeyConfigured: !!API_KEYS[key],
   }));
   res.json(regionList);
 });
@@ -178,13 +201,14 @@ app.get("/usage", (req, res) => {
 
 // ── /v1/chat/completions ──────────────────────────────────────────────────────
 app.post("/v1/chat/completions", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const { model, messages, stream = false, ...options } = req.body;
   if (!model)    return res.status(400).json({ error: "model is required" });
   if (!messages) return res.status(400).json({ error: "messages is required" });
 
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
   const modelInfo = getModelById(model, regionId);
   
@@ -193,7 +217,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   try {
     const upstreamRes = await fetch(`${baseUrl}/compatible-mode/v1/chat/completions`, {
       method: "POST",
-      headers: aliHeaders({ "Content-Type": "application/json" }),
+      headers: aliHeaders(regionId, { "Content-Type": "application/json" }),
       body: JSON.stringify({ model, messages, stream, ...options }),
     });
 
@@ -244,13 +268,14 @@ app.post("/v1/chat/completions", async (req, res) => {
 
 // ── /v1/embeddings ────────────────────────────────────────────────────────────
 app.post("/v1/embeddings", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const { model, input, ...options } = req.body;
   if (!model) return res.status(400).json({ error: "model is required" });
   if (!input) return res.status(400).json({ error: "input is required" });
 
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
   
   console.log(`➜ embeddings  region=${regionId}  model=${model}`);
@@ -258,7 +283,7 @@ app.post("/v1/embeddings", async (req, res) => {
   try {
     const upstreamRes = await fetch(`${baseUrl}/compatible-mode/v1/embeddings`, {
       method: "POST",
-      headers: aliHeaders({ "Content-Type": "application/json" }),
+      headers: aliHeaders(regionId, { "Content-Type": "application/json" }),
       body: JSON.stringify({ model, input, ...options }),
     });
 
@@ -282,11 +307,12 @@ app.post("/v1/embeddings", async (req, res) => {
 
 // ── /v1/audio/transcriptions ──────────────────────────────────────────────────
 app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const model = req.body.model || "qwen3-asr-flash";
   const language = req.body.language || "auto";
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
 
   if (!req.file) return res.status(400).json({ error: "file is required" });
@@ -306,7 +332,7 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
       `${baseUrl}/api/v1/services/audio/asr/transcription`,
       {
         method: "POST",
-        headers: { ...aliHeaders(), ...form.getHeaders() },
+        headers: { ...aliHeaders(regionId), ...form.getHeaders() },
         body: form,
       }
     );
@@ -331,12 +357,13 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
 
 // ── /v1/audio/speech ──────────────────────────────────────────────────────────
 app.post("/v1/audio/speech", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const { model = "qwen3-tts", input, voice = "longhua", speed = 1.0, format = "mp3" } = req.body;
   if (!input) return res.status(400).json({ error: "input is required" });
 
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
 
   console.log(`➜ TTS  region=${regionId}  model=${model}  chars=${input.length}`);
@@ -346,7 +373,7 @@ app.post("/v1/audio/speech", async (req, res) => {
       `${baseUrl}/api/v1/services/audio/tts/call`,
       {
         method: "POST",
-        headers: aliHeaders({ "Content-Type": "application/json" }),
+        headers: aliHeaders(regionId, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           model,
           input: { text: input },
@@ -381,12 +408,13 @@ app.post("/v1/audio/speech", async (req, res) => {
 
 // ── /v1/images/generations ────────────────────────────────────────────────────
 app.post("/v1/images/generations", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const { model = "wan2.5-t2i-preview", prompt, n = 1, size = "1024*1024" } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
 
   console.log(`➜ image gen  region=${regionId}  model=${model}  size=${size}`);
@@ -396,7 +424,7 @@ app.post("/v1/images/generations", async (req, res) => {
       `${baseUrl}/api/v1/services/aigc/text2image/image-synthesis`,
       {
         method: "POST",
-        headers: aliHeaders({
+        headers: aliHeaders(regionId, {
           "Content-Type": "application/json",
           "X-DashScope-Async": "enable",
         }),
@@ -440,12 +468,13 @@ app.post("/v1/images/generations", async (req, res) => {
 
 // ── /v1/videos/generations ────────────────────────────────────────────────────
 app.post("/v1/videos/generations", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const { model = "wan2.5-t2v-preview", prompt, duration = 5, resolution = "720p" } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
 
   console.log(`➜ video gen  region=${regionId}  model=${model}  duration=${duration}s`);
@@ -455,7 +484,7 @@ app.post("/v1/videos/generations", async (req, res) => {
       `${baseUrl}/api/v1/services/aigc/video-generation/video-synthesis`,
       {
         method: "POST",
-        headers: aliHeaders({
+        headers: aliHeaders(regionId, {
           "Content-Type": "application/json",
           "X-DashScope-Async": "enable",
         }),
@@ -490,16 +519,17 @@ app.post("/v1/videos/generations", async (req, res) => {
 
 // ── Poll task ──────────────────────────────────────────────────────────────────
 app.get("/v1/videos/task/:taskId", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+  const regionId = getRegionFromRequest(req);
+  
+  if (!requireApiKey(req, res, regionId)) return;
 
   const { taskId } = req.params;
-  const regionId = getRegionFromRequest(req);
   const baseUrl = getBaseUrl(regionId);
 
   try {
     const pollRes = await fetch(
       `${baseUrl}/api/v1/tasks/${taskId}`,
-      { headers: aliHeaders() }
+      { headers: aliHeaders(regionId) }
     );
 
     const data = await pollRes.json();
@@ -532,7 +562,7 @@ async function pollTask(taskId, regionId, maxAttempts = 30, intervalMs = 2000) {
     await new Promise((r) => setTimeout(r, intervalMs));
     try {
       const pollRes = await fetch(`${baseUrl}/api/v1/tasks/${taskId}`, { 
-        headers: aliHeaders() 
+        headers: aliHeaders(regionId) 
       });
       const pollData = await pollRes.json();
       const status = pollData.output?.task_status;
@@ -557,8 +587,11 @@ app.use((req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`\n🚀  Sanjay AI Hub — Alibaba Cloud Model Studio Proxy`);
   console.log(`   Port        : ${PORT}`);
-  console.log(`   API key     : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
   console.log(`   Default region: ${DEFAULT_REGION}`);
+  console.log(`\n   API Keys configured:`);
+  Object.keys(API_KEYS).forEach(key => {
+    console.log(`     ${key}: ${API_KEYS[key] ? '✓ configured' : '✗ MISSING'}`);
+  });
   console.log(`\n   Regions:`);
   Object.keys(REGIONS).forEach(key => {
     console.log(`     ${key}: ${REGIONS[key].name} -> ${getBaseUrl(key)}`);
