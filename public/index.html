@@ -1,1135 +1,1638 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Sanjay AI Hub — Model Studio Dashboard</title>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SanjayAIHub — Alibaba Cloud Model Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #0d0b0a;
-    --surface: #161210;
-    --surface-2: #1f1915;
-    --surface-3: #2a1f19;
-    --border: #2a1f19;
-    --border-soft: #1f1915;
-    --text: #f2e9d8;
-    --text-secondary: #a3927e;
-    --text-muted: #6e5f4f;
-    --text-dim: #4a3f35;
-    --jade: #19b888;
-    --jade-dim: #0d2a22;
-    --jade-glow: rgba(25, 184, 136, 0.15);
-    --blue: #4a9eff;
-    --purple: #8b5cf6;
-    --emerald: #10b981;
-    --pink: #ec4899;
-    --red: #ef4444;
-    --amber: #f59e0b;
-    --cyan: #06b6d4;
-    --indigo: #6366f1;
-    --gray: #6b7280;
-    --green: #22c55e;
-    --radius: 10px;
-    --radius-sm: 6px;
-    --font-display: 'Fraunces', serif;
-    --font-body: 'Inter', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    --shadow: 0 8px 32px rgba(0,0,0,0.4);
-  }
+/* ── Reset & Tokens ──────────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08090b;
+  --bg2:#0e1016;
+  --surface:#13161e;
+  --surface2:#191d27;
+  --surface3:#1f2433;
+  --border:#1f2433;
+  --border2:#252b3a;
+  --text:#eef0f7;
+  --text2:#8b92a8;
+  --text3:#4f566b;
+  --jade:#00e8a2;
+  --jade2:rgba(0,232,162,.12);
+  --jade3:rgba(0,232,162,.06);
+  --jade-glow:0 0 40px rgba(0,232,162,.18);
+  --blue:#4d8eff;
+  --blue2:rgba(77,142,255,.12);
+  --purple:#a78bfa;
+  --purple2:rgba(167,139,250,.12);
+  --pink:#f472b6;
+  --pink2:rgba(244,114,182,.12);
+  --amber:#fbbf24;
+  --amber2:rgba(251,191,36,.12);
+  --red:#f87171;
+  --cyan:#22d3ee;
+  --cyan2:rgba(34,211,238,.12);
+  --orange:#fb923c;
+  --orange2:rgba(251,146,60,.12);
+  --r:10px;--r2:6px;
+  --mono:'JetBrains Mono',monospace;
+  --display:'Syne',sans-serif;
+  --body:'Inter',system-ui,sans-serif;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:100%;overflow-x:hidden}
+::selection{background:rgba(0,232,162,.2);color:var(--text)}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-track{background:transparent}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-body);
-    height: 100vh;
-    overflow: hidden;
-  }
-  ::selection { background: var(--jade-dim); color: var(--text); }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  :focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; border-radius: 4px; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* ── Nav ────────────────────────────────────────────────────────────────── */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  height:56px;display:flex;align-items:center;gap:0;
+  padding:0 28px;
+  background:rgba(8,9,11,.85);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+}
+.nav-logo{
+  display:flex;align-items:center;gap:10px;
+  font-family:var(--display);font-size:16px;font-weight:800;
+  color:var(--text);text-decoration:none;letter-spacing:-.01em;
+  flex-shrink:0;
+}
+.nav-logo .gem{
+  width:26px;height:26px;
+  background:linear-gradient(135deg,var(--jade),#00b37a);
+  border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;
+  box-shadow:0 0 20px rgba(0,232,162,.25);
+}
+.nav-links{
+  display:flex;align-items:center;gap:2px;
+  margin-left:32px;
+}
+.nav-link{
+  padding:7px 14px;border-radius:var(--r2);
+  font-size:13px;font-weight:500;color:var(--text2);
+  cursor:pointer;transition:all .18s;border:none;background:none;
+  font-family:var(--body);white-space:nowrap;
+}
+.nav-link:hover{color:var(--text);background:var(--surface)}
+.nav-link.active{color:var(--jade);background:var(--jade2)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.health-pill{
+  display:flex;align-items:center;gap:7px;
+  font-family:var(--mono);font-size:10px;color:var(--text3);
+  text-transform:uppercase;letter-spacing:.05em;
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text3);transition:all .3s}
+.dot.ok{background:var(--jade);box-shadow:0 0 10px rgba(0,232,162,.5)}
+.dot.bad{background:var(--red);box-shadow:0 0 10px rgba(248,113,113,.4)}
+.ws-tag{
+  font-family:var(--mono);font-size:10px;color:var(--text3);
+  background:var(--surface);padding:4px 10px;border-radius:20px;
+  border:1px solid var(--border2);
+}
 
-  .app {
-    display: grid;
-    grid-template-rows: 56px auto 1fr;
-    height: 100vh;
-    background: var(--bg);
-  }
+/* ── Pages ──────────────────────────────────────────────────────────────── */
+.page{display:none;min-height:100vh;padding-top:56px}
+.page.active{display:block}
 
-  /* ── Top Bar ── */
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 0 24px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    flex-shrink: 0;
-    z-index: 10;
-    flex-wrap: wrap;
-  }
-  .logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 17px;
-    letter-spacing: 0.01em;
-  }
-  .logo .mark {
-    width: 22px; height: 22px;
-    background: linear-gradient(135deg, var(--jade), #0d8a6a);
-    border-radius: 4px;
-    transform: rotate(-4deg);
-    display: inline-block;
-    box-shadow: 0 0 20px rgba(25, 184, 136, 0.2);
-  }
-  .topbar .sep { width: 1px; height: 24px; background: var(--border); }
-  .status-pill {
-    display: flex; align-items: center; gap: 8px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .dot {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--text-dim);
-    transition: all 0.3s;
-  }
-  .dot.ok { background: var(--jade); box-shadow: 0 0 12px var(--jade-glow); }
-  .dot.bad { background: var(--red); box-shadow: 0 0 12px rgba(239,68,68,0.3); }
-  .topbar .workspace {
-    margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-dim);
-    background: var(--surface-2);
-    padding: 4px 12px;
-    border-radius: 20px;
-    border: 1px solid var(--border);
-  }
-  .topbar .refresh-btn {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    padding: 6px 12px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    font-size: 12px;
-    font-family: var(--font-body);
-    transition: all 0.2s;
-  }
-  .topbar .refresh-btn:hover { background: var(--surface-3); color: var(--text); border-color: var(--jade); }
+/* ── HOME ────────────────────────────────────────────────────────────────── */
+/* Hero */
+.hero{
+  position:relative;overflow:hidden;
+  min-height:calc(100vh - 56px);
+  display:flex;align-items:center;
+  padding:80px 28px 60px;
+}
+.hero-bg{
+  position:absolute;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 70% 50%, rgba(0,232,162,.07) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 80% at 20% 80%, rgba(77,142,255,.05) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 80% 20%, rgba(167,139,250,.04) 0%, transparent 60%);
+}
+.hero-grid{
+  position:absolute;inset:0;z-index:0;opacity:.3;
+  background-image:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 0%,transparent 100%);
+}
+.hero-inner{
+  position:relative;z-index:1;
+  max-width:1200px;margin:0 auto;width:100%;
+  display:grid;grid-template-columns:1fr 460px;gap:60px;align-items:center;
+}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:11px;color:var(--jade);
+  letter-spacing:.1em;text-transform:uppercase;
+  background:var(--jade2);border:1px solid rgba(0,232,162,.2);
+  padding:5px 14px;border-radius:20px;margin-bottom:24px;
+}
+.hero-eyebrow .pulse{
+  width:6px;height:6px;border-radius:50%;background:var(--jade);
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+.hero-h1{
+  font-family:var(--display);font-size:clamp(36px,5vw,60px);
+  font-weight:800;line-height:1.05;letter-spacing:-.03em;
+  margin-bottom:20px;
+}
+.hero-h1 .accent{
+  background:linear-gradient(135deg,var(--jade),#4dffd2);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-sub{
+  font-size:16px;color:var(--text2);line-height:1.65;
+  max-width:520px;margin-bottom:36px;
+}
+.hero-stats{
+  display:flex;gap:32px;margin-bottom:36px;
+}
+.hero-stat .num{
+  font-family:var(--display);font-size:28px;font-weight:800;
+  color:var(--text);letter-spacing:-.03em;
+}
+.hero-stat .num span{color:var(--jade)}
+.hero-stat .lbl{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap}
+.btn-primary{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--jade);color:#060d0b;
+  font-family:var(--body);font-weight:700;font-size:14px;
+  padding:12px 24px;border-radius:var(--r2);border:none;cursor:pointer;
+  transition:all .2s;letter-spacing:-.01em;
+}
+.btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,232,162,.25)}
+.btn-secondary{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--surface);color:var(--text2);
+  font-family:var(--body);font-weight:500;font-size:14px;
+  padding:12px 24px;border-radius:var(--r2);
+  border:1px solid var(--border2);cursor:pointer;
+  transition:all .2s;
+}
+.btn-secondary:hover{background:var(--surface2);color:var(--text);border-color:var(--jade)}
 
-  /* ── Stats Bar ── */
-  .stats-bar {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-    gap: 12px;
-    padding: 14px 24px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border-soft);
-    flex-shrink: 0;
-  }
-  .stat-card {
-    background: var(--surface-2);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .stat-card:hover { border-color: var(--jade); }
-  .stat-card .number { font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--text); }
-  .stat-card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 2px; }
-  .stat-card .number.blue { color: var(--blue); }
-  .stat-card .number.pink { color: var(--pink); }
-  .stat-card .number.purple { color: var(--purple); }
-  .stat-card .number.amber { color: var(--amber); }
-  .stat-card .number.green { color: var(--green); }
-  .stat-card .number.cyan { color: var(--cyan); }
+/* Live chat widget in hero */
+.hero-widget{
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:var(--r);
+  overflow:hidden;
+  box-shadow:0 24px 64px rgba(0,0,0,.5),0 0 0 1px rgba(0,232,162,.06);
+}
+.widget-bar{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 16px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+}
+.widget-dots{display:flex;gap:6px}
+.widget-dots span{width:10px;height:10px;border-radius:50%}
+.widget-dots span:nth-child(1){background:#ff5f57}
+.widget-dots span:nth-child(2){background:#ffbd2e}
+.widget-dots span:nth-child(3){background:#28c840}
+.widget-bar .title{font-family:var(--mono);font-size:11px;color:var(--text3);flex:1;text-align:center}
+.widget-model-sel{
+  font-family:var(--mono);font-size:10px;color:var(--jade);
+  background:var(--jade2);padding:3px 10px;border-radius:10px;
+  border:1px solid rgba(0,232,162,.2);cursor:pointer;
+}
+.widget-msgs{
+  height:240px;overflow-y:auto;padding:14px 14px 0;
+  display:flex;flex-direction:column;gap:10px;
+}
+.wmsg{font-size:12.5px;line-height:1.55;padding:9px 12px;border-radius:var(--r2);max-width:90%}
+.wmsg.user{background:var(--jade2);color:var(--jade);border:1px solid rgba(0,232,162,.15);align-self:flex-end}
+.wmsg.assistant{background:var(--surface2);color:var(--text);border:1px solid var(--border);align-self:flex-start}
+.wmsg.typing{color:var(--text3);font-style:italic}
+.wmsg .cursor{display:inline-block;width:2px;height:13px;background:var(--jade);margin-left:2px;animation:blink .7s steps(1) infinite;vertical-align:text-bottom}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.widget-input-row{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 14px;border-top:1px solid var(--border);
+}
+.widget-input{
+  flex:1;background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);font-family:var(--body);font-size:13px;
+  padding:8px 12px;border-radius:var(--r2);outline:none;
+  transition:border-color .2s;
+}
+.widget-input:focus{border-color:var(--jade)}
+.widget-input::placeholder{color:var(--text3)}
+.widget-send{
+  background:var(--jade);color:#060d0b;border:none;
+  width:32px;height:32px;border-radius:var(--r2);cursor:pointer;
+  font-size:14px;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;flex-shrink:0;
+}
+.widget-send:hover{filter:brightness(1.1)}
+.widget-send:disabled{background:var(--border2);cursor:not-allowed}
 
-  /* ── Tab Bar ── */
-  .tab-bar {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 8px 24px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border-soft);
-    flex-shrink: 0;
-    overflow-x: auto;
-  }
-  .tab-bar .tab {
-    padding: 8px 18px;
-    border-radius: var(--radius-sm);
-    font-size: 13px;
-    font-family: var(--font-body);
-    font-weight: 500;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
-    border: 1px solid transparent;
-  }
-  .tab-bar .tab:hover { color: var(--text); background: var(--surface-2); }
-  .tab-bar .tab.active { 
-    color: var(--jade); 
-    background: var(--jade-dim); 
-    border-color: var(--jade);
-  }
-  .tab-bar .tab .badge {
-    display: inline-block;
-    background: var(--surface-2);
-    color: var(--text-dim);
-    font-size: 10px;
-    padding: 1px 8px;
-    border-radius: 10px;
-    margin-left: 6px;
-    font-weight: 600;
-  }
-  .tab-bar .tab.active .badge { background: var(--jade-dim); color: var(--jade); }
+/* Tool cards grid */
+.tools-section{
+  max-width:1200px;margin:0 auto;padding:80px 28px;
+}
+.section-eyebrow{
+  font-family:var(--mono);font-size:11px;color:var(--jade);
+  text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;
+}
+.section-h2{
+  font-family:var(--display);font-size:clamp(24px,3vw,36px);
+  font-weight:800;letter-spacing:-.03em;margin-bottom:8px;
+}
+.section-sub{font-size:14px;color:var(--text2);margin-bottom:40px;line-height:1.6}
+.tools-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:16px;
+}
+.tool-card{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:24px;cursor:pointer;
+  transition:all .22s;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:14px;
+}
+.tool-card::before{
+  content:'';position:absolute;inset:0;opacity:0;transition:opacity .22s;
+  background:radial-gradient(ellipse 60% 60% at 50% 0%,var(--card-glow,rgba(0,232,162,.08)),transparent);
+}
+.tool-card:hover{border-color:var(--card-color,var(--jade));transform:translateY(-2px);box-shadow:0 12px 32px rgba(0,0,0,.3)}
+.tool-card:hover::before{opacity:1}
+.tool-card .card-icon{
+  width:44px;height:44px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+  background:var(--card-bg,var(--jade2));
+  flex-shrink:0;
+}
+.tool-card .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.tool-card .card-badge{
+  font-family:var(--mono);font-size:10px;font-weight:500;
+  padding:3px 9px;border-radius:10px;
+  background:var(--card-bg,var(--jade2));color:var(--card-color,var(--jade));
+  border:1px solid var(--card-border,rgba(0,232,162,.2));
+  white-space:nowrap;
+}
+.tool-card h3{font-family:var(--display);font-size:17px;font-weight:700;letter-spacing:-.02em}
+.tool-card p{font-size:13px;color:var(--text2);line-height:1.55;flex:1}
+.tool-card .card-footer{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-top:14px;border-top:1px solid var(--border);
+}
+.tool-card .model-count{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.tool-card .card-arrow{color:var(--card-color,var(--jade));font-size:16px;transition:transform .2s}
+.tool-card:hover .card-arrow{transform:translateX(4px)}
 
-  /* ── Filter Bar ── */
-  .filter-bar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 24px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border-soft);
-    flex-wrap: wrap;
-    flex-shrink: 0;
-  }
-  .filter-bar .search-wrap { position: relative; flex: 1; min-width: 160px; }
-  .filter-bar .search-wrap input {
-    width: 100%;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    font-family: var(--font-body);
-    font-size: 13px;
-    padding: 7px 12px 7px 32px;
-    border-radius: var(--radius-sm);
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  .filter-bar .search-wrap input::placeholder { color: var(--text-dim); }
-  .filter-bar .search-wrap input:focus { border-color: var(--jade); }
-  .filter-bar .search-wrap .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 14px; pointer-events: none; }
+/* ── TOOL PAGE SHELL ──────────────────────────────────────────────────────── */
+.tool-page{
+  max-width:1100px;margin:0 auto;padding:40px 28px 60px;
+}
+.breadcrumb{
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;color:var(--text3);margin-bottom:28px;
+}
+.breadcrumb a{color:var(--text3);cursor:pointer;transition:color .18s}
+.breadcrumb a:hover{color:var(--jade)}
+.breadcrumb span{color:var(--text3)}
+.page-h1{
+  font-family:var(--display);font-size:28px;font-weight:800;
+  letter-spacing:-.03em;margin-bottom:6px;
+}
+.page-sub{font-size:14px;color:var(--text2);margin-bottom:30px}
 
-  /* ── Table ── */
-  .table-wrap { overflow: auto; flex: 1; padding: 0 24px 12px; background: var(--bg); }
-  .table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 500px; }
-  .table-wrap thead { position: sticky; top: 0; z-index: 5; background: var(--bg); }
-  .table-wrap thead th {
-    text-align: left;
-    padding: 10px 12px;
-    font-size: 10.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-dim);
-    border-bottom: 1px solid var(--border);
-    cursor: pointer;
-    user-select: none;
-    transition: color 0.2s;
-    white-space: nowrap;
-  }
-  .table-wrap thead th:hover { color: var(--text-muted); }
-  .table-wrap tbody tr { border-bottom: 1px solid var(--border-soft); transition: background 0.15s; cursor: default; }
-  .table-wrap tbody tr:hover { background: var(--surface); }
-  .table-wrap tbody td { padding: 10px 12px; vertical-align: middle; }
+/* Provider tabs */
+.provider-tabs{
+  display:flex;gap:4px;margin-bottom:24px;
+  border-bottom:1px solid var(--border);padding-bottom:0;
+  overflow-x:auto;
+}
+.provider-tab{
+  padding:10px 20px;font-size:13px;font-weight:600;
+  color:var(--text2);cursor:pointer;border:none;background:none;
+  font-family:var(--body);border-bottom:2px solid transparent;
+  margin-bottom:-1px;transition:all .18s;white-space:nowrap;
+}
+.provider-tab:hover{color:var(--text)}
+.provider-tab.active{color:var(--jade);border-bottom-color:var(--jade)}
 
-  .model-code { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 8px; }
-  .model-code .copy-btn {
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    cursor: pointer;
-    font-size: 12px;
-    padding: 2px;
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-  .model-code:hover .copy-btn { opacity: 1; }
-  .model-code .copy-btn:hover { color: var(--jade); }
+/* Model selector */
+.model-selector-row{
+  display:flex;align-items:center;gap:12px;
+  margin-bottom:24px;flex-wrap:wrap;
+}
+.model-selector-row label{font-size:13px;color:var(--text2);font-weight:500;white-space:nowrap}
+.model-select{
+  background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);padding:8px 12px;border-radius:var(--r2);
+  font-size:13px;font-family:var(--body);outline:none;
+  min-width:280px;cursor:pointer;
+}
+.model-select:focus{border-color:var(--jade)}
+.model-select option{background:var(--surface2);color:var(--text)}
+.model-tag{
+  font-family:var(--mono);font-size:11px;color:var(--text3);
+  background:var(--surface2);padding:4px 10px;border-radius:20px;
+  border:1px solid var(--border2);
+}
 
-  .type-badge {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 2px 10px; border-radius: 20px;
-    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
-    font-family: var(--font-mono); white-space: nowrap;
-  }
-  .type-badge.llm { background: rgba(74,158,255,.15); color: var(--blue); }
-  .type-badge.vision { background: rgba(236,72,153,.15); color: var(--pink); }
-  .type-badge.multimodal { background: rgba(139,92,246,.15); color: var(--purple); }
-  .type-badge.embedding { background: rgba(107,114,128,.15); color: var(--gray); }
+/* Chat UI */
+.chat-shell{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);overflow:hidden;
+}
+.chat-topbar{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  background:var(--surface2);
+}
+.chat-topbar .model-indicator{
+  font-family:var(--mono);font-size:11px;color:var(--jade);
+  background:var(--jade2);padding:4px 12px;border-radius:10px;
+  border:1px solid rgba(0,232,162,.2);flex:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.chat-clear-btn{
+  background:none;border:1px solid var(--border2);color:var(--text3);
+  padding:5px 12px;border-radius:var(--r2);cursor:pointer;
+  font-size:12px;font-family:var(--body);transition:all .2s;
+}
+.chat-clear-btn:hover{border-color:var(--red);color:var(--red)}
+.chat-messages{
+  height:420px;overflow-y:auto;padding:20px;
+  display:flex;flex-direction:column;gap:14px;
+}
+.chat-msg-wrap{display:flex;gap:10px;align-items:flex-start}
+.chat-msg-wrap.user{flex-direction:row-reverse}
+.chat-avatar{
+  width:28px;height:28px;border-radius:6px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:13px;
+  background:var(--surface2);border:1px solid var(--border2);
+}
+.chat-msg-wrap.user .chat-avatar{background:var(--jade2);border-color:rgba(0,232,162,.2)}
+.chat-bubble{
+  max-width:78%;padding:10px 14px;border-radius:var(--r);
+  font-size:13.5px;line-height:1.6;color:var(--text);
+  background:var(--surface2);border:1px solid var(--border);
+  white-space:pre-wrap;word-break:break-word;
+}
+.chat-msg-wrap.user .chat-bubble{
+  background:var(--jade2);border-color:rgba(0,232,162,.15);color:var(--text);
+}
+.chat-msg-wrap.error .chat-bubble{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.2);color:var(--red)}
+.chat-empty{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--text3);font-size:13px;gap:8px;text-align:center;
+}
+.chat-empty .icon{font-size:36px;opacity:.4}
+.chat-input-area{border-top:1px solid var(--border);padding:14px 16px;background:var(--surface2)}
+.chat-input-row{display:flex;gap:10px;align-items:flex-end}
+.chat-textarea{
+  flex:1;background:var(--surface3);border:1px solid var(--border2);
+  color:var(--text);font-family:var(--body);font-size:13px;
+  padding:10px 14px;border-radius:var(--r2);outline:none;
+  resize:none;min-height:44px;max-height:120px;transition:border-color .2s;
+  line-height:1.5;
+}
+.chat-textarea:focus{border-color:var(--jade)}
+.chat-textarea::placeholder{color:var(--text3)}
+.chat-send-btn{
+  background:var(--jade);color:#060d0b;border:none;
+  padding:10px 20px;border-radius:var(--r2);cursor:pointer;
+  font-weight:700;font-size:13px;font-family:var(--body);
+  transition:all .2s;flex-shrink:0;height:44px;
+}
+.chat-send-btn:hover{filter:brightness(1.08)}
+.chat-send-btn:disabled{background:var(--border2);color:var(--text3);cursor:not-allowed}
 
-  .action-btn {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    padding: 4px 10px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    font-size: 12px;
-    font-family: var(--font-body);
-    transition: all 0.2s;
-    display: inline-flex; align-items: center; gap: 4px;
-  }
-  .action-btn:hover { background: var(--surface-3); color: var(--text); border-color: var(--jade); }
-  .action-btn.primary { background: var(--jade-dim); border-color: var(--jade); color: var(--jade); }
-  .action-btn.primary:hover { background: var(--jade); color: #0d1a15; }
-  .action-btn .icon { font-size: 13px; }
+/* Image UI */
+.image-shell{
+  display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start;
+}
+.image-controls{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:16px;
+}
+.ctrl-label{font-size:12px;color:var(--text2);font-weight:500;margin-bottom:6px;display:block}
+.ctrl-textarea{
+  width:100%;background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);font-family:var(--body);font-size:13px;
+  padding:10px 12px;border-radius:var(--r2);outline:none;
+  resize:vertical;min-height:100px;transition:border-color .2s;
+}
+.ctrl-textarea:focus{border-color:var(--jade)}
+.ctrl-select{
+  width:100%;background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);padding:8px 12px;border-radius:var(--r2);
+  font-size:13px;font-family:var(--body);outline:none;
+}
+.ctrl-select:focus{border-color:var(--jade)}
+.ctrl-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gen-btn{
+  width:100%;background:var(--jade);color:#060d0b;border:none;
+  padding:12px;border-radius:var(--r2);cursor:pointer;
+  font-weight:700;font-size:14px;font-family:var(--body);
+  transition:all .2s;
+}
+.gen-btn:hover{filter:brightness(1.08)}
+.gen-btn:disabled{background:var(--border2);color:var(--text3);cursor:not-allowed}
+.image-output{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);min-height:400px;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;
+}
+.image-output .placeholder{color:var(--text3);font-size:13px;text-align:center;padding:20px}
+.image-output .placeholder .icon{font-size:48px;display:block;margin-bottom:12px;opacity:.3}
+.image-output img{width:100%;height:100%;object-fit:contain;display:block;border-radius:var(--r)}
+.image-output .img-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:4px;width:100%;height:100%;
+}
+.image-output .img-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px}
+.task-status{
+  position:absolute;bottom:12px;left:12px;right:12px;
+  background:rgba(8,9,11,.85);border:1px solid var(--border2);
+  border-radius:var(--r2);padding:8px 12px;
+  font-family:var(--mono);font-size:11px;color:var(--text2);
+  display:none;
+}
+.task-status.active{display:block}
 
-  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; color: var(--text-muted); text-align: center; }
-  .empty-state .icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
-  .empty-state h3 { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--text-secondary); margin-bottom: 8px; }
-  .empty-state p { font-size: 13px; max-width: 400px; line-height: 1.6; }
-  .empty-state .retry-btn {
-    margin-top: 16px;
-    background: var(--jade-dim); border: 1px solid var(--jade); color: var(--jade);
-    padding: 8px 20px; border-radius: var(--radius-sm); cursor: pointer;
-    font-size: 13px; font-family: var(--font-body); transition: all 0.2s;
-  }
-  .empty-state .retry-btn:hover { background: var(--jade); color: #0d1a15; }
+/* Embed UI */
+.embed-shell{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:24px;
+}
+.embed-shell textarea{
+  width:100%;background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);font-family:var(--body);font-size:13px;
+  padding:12px;border-radius:var(--r2);outline:none;
+  resize:vertical;min-height:80px;margin-bottom:14px;
+}
+.embed-shell textarea:focus{border-color:var(--jade)}
+.embed-result{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--r2);padding:14px;
+  font-family:var(--mono);font-size:12px;color:var(--text2);
+  min-height:60px;line-height:1.6;word-break:break-all;
+  white-space:pre-wrap;
+}
+.embed-dims{font-family:var(--mono);font-size:12px;color:var(--jade);margin-bottom:6px}
 
-  .spinner {
-    display: inline-block;
-    width: 14px; height: 14px;
-    border: 2px solid var(--border);
-    border-top-color: var(--jade);
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-    vertical-align: middle;
-    margin-right: 6px;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
+/* Video UI */
+.video-shell{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:24px;
+}
+.video-output{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--r2);min-height:200px;margin-top:16px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--text3);font-size:13px;text-align:center;padding:20px;
+}
+.video-output video{width:100%;border-radius:var(--r2)}
 
-  /* ── Modal ── */
-  .modal-overlay {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.85);
-    backdrop-filter: blur(8px);
-    display: none; align-items: center; justify-content: center;
-    z-index: 100; padding: 20px;
-    animation: fadeIn 0.2s ease;
-  }
-  .modal-overlay.active { display: flex; }
-  .modal {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    max-width: 750px; width: 100%; max-height: 90vh;
-    display: flex; flex-direction: column;
-    box-shadow: var(--shadow);
-    animation: slideUp 0.25s ease;
-  }
-  .modal-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-  .modal-header .title { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
-  .modal-header .close-btn {
-    background: none; border: none; color: var(--text-dim); font-size: 20px;
-    cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: all 0.2s;
-  }
-  .modal-header .close-btn:hover { color: var(--text); background: var(--surface-2); }
-  .modal-body {
-    padding: 20px;
-    overflow-y: auto;
-    flex: 1;
-  }
-  .modal-body .model-id {
-    font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);
-    background: var(--surface-2); padding: 4px 12px; border-radius: 4px;
-    display: inline-block; margin-bottom: 12px;
-  }
-  .modal-body .model-desc {
-    font-size: 13px; color: var(--text-secondary); line-height: 1.6;
-    margin-bottom: 16px;
-  }
-  .modal-body .chat-messages {
-    background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 12px;
-    min-height: 120px; max-height: 300px; overflow-y: auto;
-    font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;
-  }
-  .modal-body .chat-messages .msg {
-    padding: 6px 0; border-bottom: 1px solid var(--border-soft); line-height: 1.5;
-  }
-  .modal-body .chat-messages .msg:last-child { border-bottom: none; }
-  .modal-body .chat-messages .msg.user { color: var(--jade); }
-  .modal-body .chat-messages .msg.assistant { color: var(--text); }
-  .modal-body .chat-messages .msg.error { color: var(--red); }
-  .modal-body .chat-messages .empty { color: var(--text-dim); text-align: center; padding: 20px 0; }
-  .modal-body textarea {
-    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
-    color: var(--text); font-family: var(--font-body); font-size: 13px;
-    padding: 10px 12px; border-radius: var(--radius-sm); outline: none;
-    resize: vertical; min-height: 60px;
-  }
-  .modal-body textarea:focus { border-color: var(--jade); }
-  .modal-body .input-group { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-  .modal-body .send-btn {
-    background: var(--jade); color: #0d1a15; border: none;
-    font-family: var(--font-body); font-weight: 600; font-size: 13px;
-    padding: 10px 20px; border-radius: var(--radius-sm);
-    cursor: pointer; transition: all 0.2s; flex-shrink: 0;
-  }
-  .modal-body .send-btn:hover { filter: brightness(1.1); }
-  .modal-body .send-btn:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
-  .modal-body .clear-btn {
-    background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border);
-    font-family: var(--font-body); font-weight: 500; font-size: 13px;
-    padding: 10px 16px; border-radius: var(--radius-sm);
-    cursor: pointer; transition: all 0.2s;
-  }
-  .modal-body .clear-btn:hover { background: var(--surface-3); color: var(--text); }
-  .modal-body .file-upload { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
-  .modal-body .file-upload input[type="file"] { display: none; }
-  .modal-body .file-upload .file-label {
-    background: var(--surface-2); border: 1px dashed var(--border);
-    color: var(--text-muted); padding: 8px 16px; border-radius: var(--radius-sm);
-    cursor: pointer; font-size: 12px; transition: all 0.2s;
-  }
-  .modal-body .file-upload .file-label:hover { border-color: var(--jade); color: var(--text); }
-  .modal-body .file-upload .file-name { font-size: 12px; color: var(--text-dim); font-family: var(--font-mono); }
-  .modal-body .result-box {
-    margin-top: 12px; background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 12px; min-height: 60px;
-    font-size: 13px; color: var(--text-muted); line-height: 1.6;
-    white-space: pre-wrap; word-break: break-word;
-  }
-  .modal-body .result-box img { max-width: 100%; border-radius: var(--radius-sm); margin-top: 6px; }
-  .modal-body .result-box audio, 
-  .modal-body .result-box video { width: 100%; border-radius: var(--radius-sm); margin-top: 6px; }
-  .modal-body .select-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
-  .modal-body .select-group label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px; }
-  .modal-body .select-group select {
-    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
-    color: var(--text); padding: 6px 10px; border-radius: var(--radius-sm);
-    font-size: 13px; font-family: var(--font-body); outline: none;
-  }
-  .modal-body .select-group select:focus { border-color: var(--jade); }
+/* Spinner */
+.spinner{
+  display:inline-block;width:14px;height:14px;
+  border:2px solid var(--border2);border-top-color:var(--jade);
+  border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes slideUp { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+/* Multimodal notice */
+.coming-card{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:40px 30px;text-align:center;
+  color:var(--text2);
+}
+.coming-card .icon{font-size:48px;margin-bottom:16px;display:block;opacity:.6}
+.coming-card h3{font-family:var(--display);font-size:20px;font-weight:700;margin-bottom:8px;color:var(--text)}
+.coming-card p{font-size:13px;line-height:1.6;max-width:400px;margin:0 auto 20px}
+.model-list-mini{
+  display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px;
+}
+.model-chip{
+  font-family:var(--mono);font-size:10px;color:var(--text3);
+  background:var(--surface2);padding:3px 10px;border-radius:10px;
+  border:1px solid var(--border2);
+}
 
-  /* ── Responsive ── */
-  @media (max-width: 768px) {
-    .topbar { padding: 0 16px; gap: 10px; }
-    .stats-bar { grid-template-columns: repeat(3, 1fr); padding: 10px 16px; gap: 8px; }
-    .stat-card { padding: 8px 12px; }
-    .stat-card .number { font-size: 18px; }
-    .tab-bar { padding: 6px 12px; gap: 2px; }
-    .tab-bar .tab { padding: 6px 12px; font-size: 12px; }
-    .filter-bar { padding: 8px 16px; gap: 8px; }
-    .table-wrap { padding: 0 12px 8px; }
-    .table-wrap table { font-size: 12px; min-width: 400px; }
-    .table-wrap thead th, .table-wrap tbody td { padding: 8px 8px; }
-    .modal { max-width: 95%; }
-    .modal-body .select-group { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 480px) {
-    .stats-bar { grid-template-columns: repeat(2, 1fr); }
-    .topbar .workspace { display: none; }
-    .topbar .sep { display: none; }
-  }
+/* Footer */
+.footer{
+  border-top:1px solid var(--border);padding:24px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text3);flex-wrap:wrap;gap:8px;
+}
+.footer .f-logo{font-family:var(--display);font-weight:700;color:var(--text2)}
+.footer a{color:var(--text3);text-decoration:none}
+.footer a:hover{color:var(--jade)}
+
+/* Responsive */
+@media(max-width:900px){
+  .hero-inner{grid-template-columns:1fr;gap:40px}
+  .hero-widget{max-width:460px}
+  .image-shell{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .nav-links{display:none}
+  .hero{padding:40px 16px 40px}
+  .tools-section{padding:50px 16px}
+  .tool-page{padding:24px 16px 50px}
+  .hero-stats{gap:20px}
+  .hero-h1{font-size:32px}
+  .tools-grid{grid-template-columns:1fr 1fr}
+  .image-shell{grid-template-columns:1fr}
+}
+@media(max-width:400px){
+  .tools-grid{grid-template-columns:1fr}
+}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .4s ease both}
+.fade-up-1{animation-delay:.05s}
+.fade-up-2{animation-delay:.1s}
+.fade-up-3{animation-delay:.15s}
+.fade-up-4{animation-delay:.2s}
 </style>
 </head>
 <body>
 
-<div class="app">
-  <!-- Top Bar -->
-  <header class="topbar">
-    <div class="logo"><span class="mark"></span> Sanjay AI Hub</div>
-    <div class="sep"></div>
-    <div class="status-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking…</span></div>
-    <span class="workspace" id="workspaceLabel">ws-ih89m767ocaxso5r</span>
-    <button class="refresh-btn" id="refreshBtn">⟳ Refresh</button>
-  </header>
-
-  <!-- Stats Bar -->
-  <div class="stats-bar" id="statsBar">
-    <div class="stat-card" data-tab="all">
-      <span class="number" id="statTotal">—</span>
-      <span class="label">All Models</span>
-    </div>
-    <div class="stat-card" data-tab="llm">
-      <span class="number blue" id="statLlm">—</span>
-      <span class="label">LLM</span>
-    </div>
-    <div class="stat-card" data-tab="vision">
-      <span class="number pink" id="statVision">—</span>
-      <span class="label">Vision</span>
-    </div>
-    <div class="stat-card" data-tab="multimodal">
-      <span class="number purple" id="statMultimodal">—</span>
-      <span class="label">Multi-modal</span>
-    </div>
-    <div class="stat-card" data-tab="embedding">
-      <span class="number gray" id="statEmbedding">—</span>
-      <span class="label">Embedding</span>
-    </div>
+<!-- ── NAV ──────────────────────────────────────────────────────────────── -->
+<nav class="nav">
+  <a class="nav-logo" onclick="navigate('home')">
+    <span class="gem">⚡</span>
+    SanjayAIHub
+  </a>
+  <div class="nav-links">
+    <button class="nav-link active" data-page="home" onclick="navigate('home')">Home</button>
+    <button class="nav-link" data-page="chat" onclick="navigate('chat')">Chat</button>
+    <button class="nav-link" data-page="image" onclick="navigate('image')">Image</button>
+    <button class="nav-link" data-page="video" onclick="navigate('video')">Video</button>
+    <button class="nav-link" data-page="multimodal" onclick="navigate('multimodal')">Multimodal</button>
+    <button class="nav-link" data-page="embed" onclick="navigate('embed')">Embeddings</button>
   </div>
-
-  <!-- Tab Bar -->
-  <div class="tab-bar" id="tabBar">
-    <div class="tab active" data-tab="all">📋 All Models <span class="badge" id="badgeAll">0</span></div>
-    <div class="tab" data-tab="llm">💬 LLM <span class="badge" id="badgeLlm">0</span></div>
-    <div class="tab" data-tab="vision">🎨 Vision <span class="badge" id="badgeVision">0</span></div>
-    <div class="tab" data-tab="multimodal">🌐 Multi-modal <span class="badge" id="badgeMultimodal">0</span></div>
-    <div class="tab" data-tab="embedding">📊 Embedding <span class="badge" id="badgeEmbedding">0</span></div>
+  <div class="nav-right">
+    <div class="health-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking</span></div>
+    <span class="ws-tag" id="wsTag">ws-…</span>
   </div>
+</nav>
 
-  <!-- Filter Bar -->
-  <div class="filter-bar">
-    <div class="search-wrap">
-      <span class="icon">🔍</span>
-      <input id="searchInput" type="text" placeholder="Search models…" autocomplete="off" />
-    </div>
-  </div>
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- HOME PAGE                                                                -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page active" id="page-home">
 
-  <!-- Table -->
-  <div class="table-wrap" id="tableWrap">
-    <table>
-      <thead>
-        <tr>
-          <th data-sort="id">Model ID <span class="sort">⇅</span></th>
-          <th data-sort="category">Type <span class="sort">⇅</span></th>
-          <th style="text-align:right;">Actions</th>
-        </tr>
-      </thead>
-      <tbody id="tableBody">
-        <tr><td colspan="3">
-          <div class="empty-state">
-            <div class="icon"><span class="spinner" style="width:32px;height:32px;border-width:3px;margin:0 auto 12px;display:block;"></span></div>
-            <h3>Loading models…</h3>
-            <p>Fetching model catalogue from your backend.</p>
-          </div>
-        </td></tr>
-      </tbody>
-    </table>
-  </div>
-</div>
+  <section class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid"></div>
+    <div class="hero-inner">
 
-<!-- Modal -->
-<div class="modal-overlay" id="modalOverlay">
-  <div class="modal">
-    <div class="modal-header">
-      <div class="title"><span class="icon" id="modalIcon">💬</span> <span id="modalTitle">Test Model</span></div>
-      <button class="close-btn" id="modalClose">✕</button>
-    </div>
-    <div class="modal-body" id="modalBody">
-      <div class="model-id" id="modalModelId">model-id</div>
-      <div class="model-desc" id="modalDesc">Model description</div>
-      <div id="modalContent"></div>
-    </div>
-  </div>
-</div>
-
-<script>
-// ── State ─────────────────────────────────────────────────────────────────
-const state = {
-  models: [],
-  filtered: [],
-  activeTab: 'all',
-  search: '',
-  sortKey: 'id',
-  sortAsc: true,
-  currentModel: null,
-  chatHistory: [],
-  isStreaming: false,
-};
-
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => document.querySelectorAll(s);
-
-const dom = {
-  healthDot:     $('#healthDot'),
-  healthLabel:   $('#healthLabel'),
-  workspaceLabel: $('#workspaceLabel'),
-  refreshBtn:    $('#refreshBtn'),
-  searchInput:   $('#searchInput'),
-  tabBar:        $('#tabBar'),
-  tableBody:     $('#tableBody'),
-  statTotal:     $('#statTotal'),
-  statLlm:       $('#statLlm'),
-  statVision:    $('#statVision'),
-  statMultimodal: $('#statMultimodal'),
-  statEmbedding: $('#statEmbedding'),
-  badgeAll:      $('#badgeAll'),
-  badgeLlm:      $('#badgeLlm'),
-  badgeVision:   $('#badgeVision'),
-  badgeMultimodal: $('#badgeMultimodal'),
-  badgeEmbedding: $('#badgeEmbedding'),
-  modalOverlay:  $('#modalOverlay'),
-  modalClose:    $('#modalClose'),
-  modalIcon:     $('#modalIcon'),
-  modalTitle:    $('#modalTitle'),
-  modalModelId:  $('#modalModelId'),
-  modalDesc:     $('#modalDesc'),
-  modalContent:  $('#modalContent'),
-};
-
-// ── Category Config ──────────────────────────────────────────────────────
-const CATEGORY_META = {
-  llm:      { label: 'LLM', icon: '💬', color: 'blue', bg: 'rgba(74,158,255,.15)' },
-  vision:   { label: 'Vision', icon: '🎨', color: 'pink', bg: 'rgba(236,72,153,.15)' },
-  multimodal: { label: 'Multi-modal', icon: '🌐', color: 'purple', bg: 'rgba(139,92,246,.15)' },
-  embedding: { label: 'Embedding', icon: '📊', color: 'gray', bg: 'rgba(107,114,128,.15)' },
-};
-
-function getCategoryMeta(type) {
-  return CATEGORY_META[type] || { label: type, icon: '📦', color: 'gray', bg: 'rgba(107,114,128,.15)' };
-}
-
-// ── Load Models ──────────────────────────────────────────────────────────
-async function loadModels() {
-  dom.tableBody.innerHTML = `<tr><td colspan="3">
-    <div class="empty-state">
-      <div class="icon"><span class="spinner" style="width:32px;height:32px;border-width:3px;margin:0 auto 12px;display:block;"></span></div>
-      <h3>Loading models…</h3>
-      <p>Fetching model catalogue from your backend.</p>
-    </div>
-  </td></tr>`;
-
-  try {
-    const res = await fetch('/models');
-    if (!res.ok) throw new Error(`/models returned ${res.status}`);
-    const data = await res.json();
-    const list = data.models || [];
-    if (!list.length) throw new Error('No models available');
-
-    state.models = list.map(m => ({
-      id: m.id,
-      category: m.category || 'llm',
-      description: m.description || '',
-      icon: m.icon || getCategoryMeta(m.category).icon,
-      label: m.label || getCategoryMeta(m.category).label,
-    }));
-
-    applyFilters();
-    render();
-  } catch (err) {
-    state.models = [];
-    ['statTotal','statLlm','statVision','statMultimodal','statEmbedding'].forEach(k => dom[k].textContent = '—');
-    dom.tableBody.innerHTML = `<tr><td colspan="3">
-      <div class="empty-state">
-        <div class="icon">⚠️</div>
-        <h3>Could not load models</h3>
-        <p>${escHtml(err.message)}</p>
-        <button class="retry-btn" id="retryBtn">Retry</button>
-      </div>
-    </td></tr>`;
-    document.getElementById('retryBtn')?.addEventListener('click', loadModels);
-  }
-}
-
-// ── Filtering & Sorting ─────────────────────────────────────────────────
-function applyFilters() {
-  let f = [...state.models];
-
-  // Filter by tab
-  if (state.activeTab !== 'all') {
-    f = f.filter(m => m.category === state.activeTab);
-  }
-
-  // Filter by search
-  if (state.search) {
-    const q = state.search.toLowerCase();
-    f = f.filter(m => m.id.toLowerCase().includes(q));
-  }
-
-  // Sort
-  f.sort((a, b) => {
-    let va = a[state.sortKey] || '';
-    let vb = b[state.sortKey] || '';
-    if (typeof va === 'string') va = va.toLowerCase();
-    if (typeof vb === 'string') vb = vb.toLowerCase();
-    return state.sortAsc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
-  });
-
-  state.filtered = f;
-}
-
-// ── Rendering ────────────────────────────────────────────────────────────
-function render() {
-  renderStats();
-  renderTabs();
-  renderTable();
-}
-
-function renderStats() {
-  const ms = state.models;
-  dom.statTotal.textContent = ms.length;
-  dom.statLlm.textContent = ms.filter(m => m.category === 'llm').length;
-  dom.statVision.textContent = ms.filter(m => m.category === 'vision').length;
-  dom.statMultimodal.textContent = ms.filter(m => m.category === 'multimodal').length;
-  dom.statEmbedding.textContent = ms.filter(m => m.category === 'embedding').length;
-}
-
-function renderTabs() {
-  const ms = state.models;
-  dom.badgeAll.textContent = ms.length;
-  dom.badgeLlm.textContent = ms.filter(m => m.category === 'llm').length;
-  dom.badgeVision.textContent = ms.filter(m => m.category === 'vision').length;
-  dom.badgeMultimodal.textContent = ms.filter(m => m.category === 'multimodal').length;
-  dom.badgeEmbedding.textContent = ms.filter(m => m.category === 'embedding').length;
-  
-  $$('#tabBar .tab').forEach(el => {
-    el.classList.toggle('active', el.dataset.tab === state.activeTab);
-  });
-}
-
-function escHtml(str) {
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function renderTable() {
-  const rows = state.filtered;
-  if (!rows.length) {
-    dom.tableBody.innerHTML = `<tr><td colspan="3">
-      <div class="empty-state">
-        <div class="icon">🔍</div>
-        <h3>No models match</h3>
-        <p>Try adjusting your search or filters.</p>
-      </div>
-    </td></tr>`;
-    return;
-  }
-
-  dom.tableBody.innerHTML = rows.map(m => {
-    const meta = getCategoryMeta(m.category);
-    return `
-    <tr>
-      <td>
-        <div class="model-code">
-          <span>${escHtml(m.id)}</span>
-          <button class="copy-btn" data-id="${escHtml(m.id)}" title="Copy model ID">📋</button>
+      <div class="hero-left">
+        <div class="hero-eyebrow fade-up"><span class="pulse"></span> Alibaba Cloud Model Studio · Singapore</div>
+        <h1 class="hero-h1 fade-up fade-up-1">One hub.<br><span class="accent">Every model.</span></h1>
+        <p class="hero-sub fade-up fade-up-2">Chat, generate images, create videos, and build with embeddings — all through a single gateway to 140+ state-of-the-art AI models.</p>
+        <div class="hero-stats fade-up fade-up-3">
+          <div class="hero-stat"><div class="num"><span id="heroTotal">140</span>+</div><div class="lbl">Models</div></div>
+          <div class="hero-stat"><div class="num"><span>9</span></div><div class="lbl">Categories</div></div>
+          <div class="hero-stat"><div class="num"><span>1</span></div><div class="lbl">Region · SG</div></div>
         </div>
-      </td>
-      <td><span class="type-badge ${m.category}">${meta.icon} ${meta.label}</span></td>
-      <td style="text-align:right;">
-        <button class="action-btn primary test-btn" data-id="${escHtml(m.id)}">
-          <span class="icon">▶</span> Test
-        </button>
-      </td>
-    </tr>`;
-  }).join('');
+        <div class="hero-ctas fade-up fade-up-4">
+          <button class="btn-primary" onclick="navigate('chat')">▶ Start Chatting</button>
+          <button class="btn-secondary" onclick="navigate('image')">🎨 Generate Images</button>
+        </div>
+      </div>
 
-  dom.tableBody.querySelectorAll('.copy-btn').forEach(el => {
-    el.addEventListener('click', e => {
-      e.stopPropagation();
-      navigator.clipboard.writeText(el.dataset.id).then(() => {
-        el.textContent = '✓';
-        setTimeout(() => el.textContent = '📋', 1500);
-      });
-    });
-  });
+      <!-- Live Chat Widget -->
+      <div class="hero-widget fade-up fade-up-2">
+        <div class="widget-bar">
+          <div class="widget-dots"><span></span><span></span><span></span></div>
+          <span class="title">Live Demo</span>
+          <span class="widget-model-sel" id="heroModelLabel">qwen3-max</span>
+        </div>
+        <div class="widget-msgs" id="heroMsgs">
+          <div class="wmsg assistant">👋 Hello! I'm powered by Alibaba Cloud's Qwen models. Ask me anything.</div>
+        </div>
+        <div class="widget-input-row">
+          <input class="widget-input" id="heroInput" placeholder="Ask anything…" autocomplete="off"/>
+          <button class="widget-send" id="heroSend" onclick="heroChat()">➤</button>
+        </div>
+      </div>
 
-  dom.tableBody.querySelectorAll('.test-btn').forEach(el => {
-    el.addEventListener('click', () => {
-      const model = state.models.find(m => m.id === el.dataset.id);
-      if (model) openModal(model);
-    });
-  });
-}
+    </div>
+  </section>
 
-// ── Modal ──────────────────────────────────────────────────────────────────
-function openModal(model) {
-  state.currentModel = model;
-  state.chatHistory = [];
-  state.isStreaming = false;
-  
-  const meta = getCategoryMeta(model.category);
-  dom.modalIcon.textContent = meta.icon;
-  dom.modalTitle.textContent = `Test ${meta.label} Model`;
-  dom.modalModelId.textContent = `Model: ${model.id} (Singapore)`;
-  dom.modalDesc.textContent = model.description || 'No description available.';
-  
-  dom.modalContent.innerHTML = buildModalContent(model);
-  dom.modalOverlay.classList.add('active');
-  
-  // Bind events after content is rendered
-  bindModalEvents(model);
-}
+  <!-- Tool Cards -->
+  <section class="tools-section">
+    <div class="section-eyebrow">Explore tools</div>
+    <h2 class="section-h2">Pick your modality</h2>
+    <p class="section-sub">Each tool section groups models by provider with a dropdown to select the exact version you need.</p>
+    <div class="tools-grid">
 
-function buildModalContent(model) {
-  const meta = getCategoryMeta(model.category);
-  
-  // LLM / Multi-modal - Chat interface
-  if (model.category === 'llm' || model.category === 'multimodal') {
-    return `
+      <div class="tool-card" style="--card-color:var(--jade);--card-bg:var(--jade2);--card-border:rgba(0,232,162,.2);--card-glow:rgba(0,232,162,.08)" onclick="navigate('chat')">
+        <div class="card-top">
+          <div class="card-icon">💬</div>
+          <span class="card-badge">LLM</span>
+        </div>
+        <h3>Chat</h3>
+        <p>Stream conversations with Qwen3, DeepSeek V3/V4, GLM-5.1, and more — with full message history.</p>
+        <div class="card-footer">
+          <span class="model-count" id="countChat">82 models</span>
+          <span class="card-arrow">→</span>
+        </div>
+      </div>
+
+      <div class="tool-card" style="--card-color:var(--pink);--card-bg:var(--pink2);--card-border:rgba(244,114,182,.2);--card-glow:rgba(244,114,182,.08)" onclick="navigate('image')">
+        <div class="card-top">
+          <div class="card-icon">🎨</div>
+          <span class="card-badge" style="background:var(--pink2);color:var(--pink);border-color:rgba(244,114,182,.2)">Image</span>
+        </div>
+        <h3>Image Generation</h3>
+        <p>Text-to-image and image editing with Wan2.7, Wan2.6, Qwen-Image series — high resolution output.</p>
+        <div class="card-footer">
+          <span class="model-count">20 models</span>
+          <span class="card-arrow" style="color:var(--pink)">→</span>
+        </div>
+      </div>
+
+      <div class="tool-card" style="--card-color:var(--purple);--card-bg:var(--purple2);--card-border:rgba(167,139,250,.2);--card-glow:rgba(167,139,250,.08)" onclick="navigate('video')">
+        <div class="card-top">
+          <div class="card-icon">🎬</div>
+          <span class="card-badge" style="background:var(--purple2);color:var(--purple);border-color:rgba(167,139,250,.2)">Video</span>
+        </div>
+        <h3>Video Generation</h3>
+        <p>Generate videos from text or images. T2V, I2V, and R2V with Wan2.7, Wan2.6, and HappyHorse series.</p>
+        <div class="card-footer">
+          <span class="model-count">17 models</span>
+          <span class="card-arrow" style="color:var(--purple)">→</span>
+        </div>
+      </div>
+
+      <div class="tool-card" style="--card-color:var(--cyan);--card-bg:var(--cyan2);--card-border:rgba(34,211,238,.2);--card-glow:rgba(34,211,238,.08)" onclick="navigate('multimodal')">
+        <div class="card-top">
+          <div class="card-icon">🌐</div>
+          <span class="card-badge" style="background:var(--cyan2);color:var(--cyan);border-color:rgba(34,211,238,.2)">Omni</span>
+        </div>
+        <h3>Multimodal / Omni</h3>
+        <p>Audio, vision, and text in one model. Qwen-Omni series handles speech, image, and language together.</p>
+        <div class="card-footer">
+          <span class="model-count">8 models</span>
+          <span class="card-arrow" style="color:var(--cyan)">→</span>
+        </div>
+      </div>
+
+      <div class="tool-card" style="--card-color:var(--amber);--card-bg:var(--amber2);--card-border:rgba(251,191,36,.2);--card-glow:rgba(251,191,36,.08)" onclick="navigate('embed')">
+        <div class="card-top">
+          <div class="card-icon">📊</div>
+          <span class="card-badge" style="background:var(--amber2);color:var(--amber);border-color:rgba(251,191,36,.2)">Vectors</span>
+        </div>
+        <h3>Embeddings & Rerank</h3>
+        <p>Generate dense vector representations for semantic search, retrieval, and classification pipelines.</p>
+        <div class="card-footer">
+          <span class="model-count">3 models</span>
+          <span class="card-arrow" style="color:var(--amber)">→</span>
+        </div>
+      </div>
+
+      <div class="tool-card" style="--card-color:var(--orange);--card-bg:var(--orange2);--card-border:rgba(251,146,60,.2);--card-glow:rgba(251,146,60,.08)">
+        <div class="card-top">
+          <div class="card-icon">🤖</div>
+          <span class="card-badge" style="background:var(--orange2);color:var(--orange);border-color:rgba(251,146,60,.2)">Soon</span>
+        </div>
+        <h3>Agents</h3>
+        <p>Tool-calling agents, multi-step reasoning, and autonomous workflows — powered by Qwen3-Coder and function calling.</p>
+        <div class="card-footer">
+          <span class="model-count">Coming soon</span>
+          <span class="card-arrow" style="color:var(--orange)">→</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span class="f-logo">SanjayAIHub</span>
+    <span>Powered by Alibaba Cloud Model Studio · Singapore Region</span>
+    <span id="footerTotal">140+ models ready</span>
+  </footer>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- CHAT PAGE                                                                -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-chat">
+  <div class="tool-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a>
+      <span>›</span>
+      <span style="color:var(--text2)">Chat</span>
+    </div>
+    <h1 class="page-h1">💬 Chat</h1>
+    <p class="page-sub">Stream conversations with LLMs. Select a provider tab then pick a model.</p>
+
+    <div class="provider-tabs" id="chatProviderTabs">
+      <button class="provider-tab active" data-provider="qwen" onclick="setChatProvider('qwen')">Qwen</button>
+      <button class="provider-tab" data-provider="deepseek" onclick="setChatProvider('deepseek')">DeepSeek</button>
+      <button class="provider-tab" data-provider="glm" onclick="setChatProvider('glm')">GLM</button>
+      <button class="provider-tab" data-provider="qwen-vl" onclick="setChatProvider('qwen-vl')">Qwen VL</button>
+    </div>
+
+    <div class="model-selector-row">
+      <label>Model</label>
+      <select class="model-select" id="chatModelSelect" onchange="onChatModelChange()"></select>
+      <span class="model-tag" id="chatModelTag">—</span>
+    </div>
+
+    <div class="chat-shell">
+      <div class="chat-topbar">
+        <span class="model-indicator" id="chatIndicator">Select a model to start</span>
+        <button class="chat-clear-btn" onclick="clearChat()">Clear history</button>
+      </div>
       <div class="chat-messages" id="chatMessages">
-        <div class="empty">Start a conversation…</div>
-      </div>
-      <textarea id="chatInput" placeholder="Type your message… (Enter to send)" rows="3"></textarea>
-      <div class="input-group">
-        <button class="send-btn" id="chatSend">Send</button>
-        <button class="clear-btn" id="chatClear">Clear</button>
-      </div>
-    `;
-  }
-  
-  // Vision - Image generation
-  if (model.category === 'vision') {
-    return `
-      <textarea id="visionPrompt" placeholder="Describe the image you want to generate…" rows="3">A beautiful sunset over mountains with vibrant colors</textarea>
-      <div class="select-group">
-        <div>
-          <label>Size</label>
-          <select id="visionSize">
-            <option value="512*512">512 × 512</option>
-            <option value="1024*1024" selected>1024 × 1024</option>
-            <option value="1792*1024">1792 × 1024</option>
-            <option value="1024*1792">1024 × 1792</option>
-          </select>
-        </div>
-        <div>
-          <label>Count</label>
-          <select id="visionN">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="4">4</option>
-          </select>
+        <div class="chat-empty">
+          <span class="icon">💬</span>
+          <span>Choose a model above and start a conversation</span>
         </div>
       </div>
-      <div class="input-group">
-        <button class="send-btn" id="visionBtn">🎨 Generate Image</button>
+      <div class="chat-input-area">
+        <div class="chat-input-row">
+          <textarea class="chat-textarea" id="chatInput" rows="2" placeholder="Type your message… (Enter to send, Shift+Enter for newline)"></textarea>
+          <button class="chat-send-btn" id="chatSendBtn" onclick="sendChat()">Send ➤</button>
+        </div>
       </div>
-      <div class="result-box" id="visionResult" style="color:var(--text-dim);text-align:center;">Generated images will appear here…</div>
-    `;
-  }
-  
-  // Embedding
-  if (model.category === 'embedding') {
-    return `
-      <textarea id="embedText" placeholder="Enter text to generate an embedding vector…" rows="3">Hello world, this is a test sentence for embedding.</textarea>
-      <div class="input-group">
-        <button class="send-btn" id="embedBtn">📊 Generate Embedding</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- IMAGE PAGE                                                               -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-image">
+  <div class="tool-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a><span>›</span>
+      <span style="color:var(--text2)">Image</span>
+    </div>
+    <h1 class="page-h1">🎨 Image Generation</h1>
+    <p class="page-sub">Generate and edit images. Wan models use async polling; Qwen-Image models are synchronous.</p>
+
+    <div class="provider-tabs" id="imageProviderTabs">
+      <button class="provider-tab active" data-provider="wan-t2i" onclick="setImageProvider('wan-t2i')">Wan · T2I</button>
+      <button class="provider-tab" data-provider="qwen-image" onclick="setImageProvider('qwen-image')">Qwen-Image</button>
+      <button class="provider-tab" data-provider="qwen-edit" onclick="setImageProvider('qwen-edit')">Qwen-Edit</button>
+    </div>
+
+    <div class="model-selector-row">
+      <label>Model</label>
+      <select class="model-select" id="imageModelSelect" onchange="onImageModelChange()"></select>
+      <span class="model-tag" id="imageModelTag">—</span>
+    </div>
+
+    <div class="image-shell">
+      <div class="image-controls">
+        <div>
+          <label class="ctrl-label">Prompt</label>
+          <textarea class="ctrl-textarea" id="imagePrompt" placeholder="Describe the image you want to generate…">A serene Japanese garden at golden hour, cherry blossoms falling, ultra-detailed photography</textarea>
+        </div>
+        <div id="imageEditUploadArea" style="display:none">
+          <label class="ctrl-label">Input Image URL (for edit models)</label>
+          <input type="text" id="imageEditUrl" placeholder="https://…/image.jpg" style="width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:8px 12px;border-radius:var(--r2);font-size:13px;outline:none;font-family:var(--body)"/>
+        </div>
+        <div class="ctrl-row">
+          <div>
+            <label class="ctrl-label">Size</label>
+            <select class="ctrl-select" id="imageSize">
+              <option value="512*512">512 × 512</option>
+              <option value="1024*1024" selected>1024 × 1024</option>
+              <option value="1280*1280">1280 × 1280</option>
+              <option value="1792*1024">1792 × 1024</option>
+              <option value="1024*1792">1024 × 1792</option>
+            </select>
+          </div>
+          <div>
+            <label class="ctrl-label">Count</label>
+            <select class="ctrl-select" id="imageCount">
+              <option value="1" selected>1 image</option>
+              <option value="2">2 images</option>
+              <option value="4">4 images</option>
+            </select>
+          </div>
+        </div>
+        <button class="gen-btn" id="imageGenBtn" onclick="generateImage()">🎨 Generate</button>
+        <div id="imagePollStatus" style="font-family:var(--mono);font-size:11px;color:var(--text3);display:none;text-align:center"></div>
       </div>
-      <div class="result-box" id="embedResult" style="color:var(--text-dim);font-family:var(--font-mono);font-size:12px;word-break:break-all;">Embedding vector will appear here…</div>
-    `;
+      <div class="image-output" id="imageOutput">
+        <div class="placeholder">
+          <span class="icon">🖼</span>
+          <div>Generated images will appear here</div>
+        </div>
+        <div class="task-status" id="imageTaskStatus"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- VIDEO PAGE                                                               -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-video">
+  <div class="tool-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a><span>›</span>
+      <span style="color:var(--text2)">Video</span>
+    </div>
+    <h1 class="page-h1">🎬 Video Generation</h1>
+    <p class="page-sub">Create videos from text prompts or images. All video models use async task polling.</p>
+
+    <div class="provider-tabs" id="videoProviderTabs">
+      <button class="provider-tab active" data-provider="t2v" onclick="setVideoProvider('t2v')">Text → Video</button>
+      <button class="provider-tab" data-provider="i2v" onclick="setVideoProvider('i2v')">Image → Video</button>
+      <button class="provider-tab" data-provider="r2v" onclick="setVideoProvider('r2v')">Reference → Video</button>
+    </div>
+
+    <div class="model-selector-row">
+      <label>Model</label>
+      <select class="model-select" id="videoModelSelect"></select>
+      <span class="model-tag" id="videoModelTag">Async · task polling</span>
+    </div>
+
+    <div class="video-shell">
+      <div>
+        <label class="ctrl-label">Prompt</label>
+        <textarea class="ctrl-textarea" id="videoPrompt" style="min-height:80px;width:100%;margin-bottom:12px" placeholder="Describe the video you want to create…">A majestic eagle soaring over snow-capped mountains, cinematic slow motion</textarea>
+      </div>
+      <div id="videoImgUrlArea" style="display:none;margin-bottom:12px">
+        <label class="ctrl-label">Image URL (for I2V / R2V)</label>
+        <input type="text" id="videoImgUrl" placeholder="https://…/image.jpg" style="width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:8px 12px;border-radius:var(--r2);font-size:13px;outline:none;font-family:var(--body)"/>
+      </div>
+      <button class="gen-btn" id="videoGenBtn" onclick="generateVideo()" style="max-width:240px">🎬 Generate Video</button>
+      <div class="video-output" id="videoOutput">
+        <div>
+          <span style="font-size:36px;display:block;margin-bottom:10px;opacity:.3">🎬</span>
+          Video generation uses async polling — task status will appear here
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- MULTIMODAL PAGE                                                          -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-multimodal">
+  <div class="tool-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a><span>›</span>
+      <span style="color:var(--text2)">Multimodal</span>
+    </div>
+    <h1 class="page-h1">🌐 Multimodal / Omni</h1>
+    <p class="page-sub">Qwen-Omni models handle audio, vision, and text. Chat interface below works for text; native audio/vision requires the raw API.</p>
+
+    <div class="provider-tabs">
+      <button class="provider-tab active">Qwen-Omni</button>
+    </div>
+
+    <div class="model-selector-row">
+      <label>Model</label>
+      <select class="model-select" id="omniModelSelect">
+        <option value="qwen3.5-omni-plus">qwen3.5-omni-plus</option>
+        <option value="qwen3.5-omni-plus-2026-03-15">qwen3.5-omni-plus-2026-03-15</option>
+        <option value="qwen3-omni-flash">qwen3-omni-flash</option>
+        <option value="qwen-omni-turbo">qwen-omni-turbo</option>
+        <option value="qwen2.5-omni-7b">qwen2.5-omni-7b</option>
+        <option value="qwen3.5-omni-flash">qwen3.5-omni-flash</option>
+        <option value="qwen3.5-omni-flash-2026-03-15">qwen3.5-omni-flash-2026-03-15</option>
+        <option value="qwen3-omni-flash-2025-09-15">qwen3-omni-flash-2025-09-15</option>
+      </select>
+    </div>
+
+    <div class="chat-shell">
+      <div class="chat-topbar">
+        <span class="model-indicator" id="omniIndicator">qwen3.5-omni-plus · Text mode</span>
+        <button class="chat-clear-btn" onclick="clearOmni()">Clear</button>
+      </div>
+      <div class="chat-messages" id="omniMessages">
+        <div class="chat-empty">
+          <span class="icon">🌐</span>
+          <span>Omni models — text chat works now; audio/vision requires raw API</span>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <div class="chat-input-row">
+          <textarea class="chat-textarea" id="omniInput" rows="2" placeholder="Type your message…"></textarea>
+          <button class="chat-send-btn" onclick="sendOmni()">Send ➤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- EMBED PAGE                                                               -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-embed">
+  <div class="tool-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a><span>›</span>
+      <span style="color:var(--text2)">Embeddings</span>
+    </div>
+    <h1 class="page-h1">📊 Embeddings & Rerank</h1>
+    <p class="page-sub">Generate dense vector representations for semantic search, retrieval, and RAG pipelines.</p>
+
+    <div class="provider-tabs">
+      <button class="provider-tab active">text-embedding</button>
+      <button class="provider-tab" onclick="setEmbedMode('rerank')" id="rerankTab">qwen3-rerank</button>
+      <button class="provider-tab" onclick="setEmbedMode('embed')" id="embedTab" style="display:none"></button>
+    </div>
+
+    <div class="model-selector-row">
+      <label>Model</label>
+      <select class="model-select" id="embedModelSelect">
+        <option value="text-embedding-v4">text-embedding-v4</option>
+        <option value="text-embedding-v3">text-embedding-v3</option>
+        <option value="qwen3-rerank">qwen3-rerank</option>
+      </select>
+    </div>
+
+    <div class="embed-shell">
+      <label class="ctrl-label" id="embedInputLabel">Text to embed</label>
+      <textarea id="embedInput" placeholder="Enter text to generate an embedding vector…">Alibaba Cloud provides state-of-the-art AI models through Model Studio.</textarea>
+      <button class="gen-btn" id="embedBtn" onclick="generateEmbed()" style="max-width:220px;margin-bottom:16px">📊 Generate Embedding</button>
+      <div class="embed-dims" id="embedDims" style="display:none"></div>
+      <div class="embed-result" id="embedResult">Embedding vector will appear here…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- SCRIPT                                                                   -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<script>
+// ── Model data ──────────────────────────────────────────────────────────────
+const CHAT_PROVIDERS = {
+  qwen: {
+    label: 'Qwen',
+    groups: {
+      'Qwen 3.7': ['qwen3.7-max','qwen3.7-max-2026-06-08','qwen3.7-max-2026-05-20','qwen3.7-max-2026-05-17','qwen3.7-max-preview','qwen3.7-plus','qwen3.7-plus-2026-05-26'],
+      'Qwen 3.6': ['qwen3.6-max-preview','qwen3.6-plus','qwen3.6-plus-2026-04-02','qwen3.6-flash','qwen3.6-flash-2026-04-16','qwen3.6-35b-a3b','qwen3.6-27b'],
+      'Qwen 3.5': ['qwen3.5-122b-a10b','qwen3.5-397b-a17b','qwen3.5-plus','qwen3.5-plus-2026-02-15','qwen3.5-plus-2026-04-20','qwen3.5-flash','qwen3.5-flash-2026-02-23','qwen3.5-35b-a3b','qwen3.5-27b'],
+      'Qwen 3 Max/Plus': ['qwen3-max','qwen3-max-preview','qwen3-max-2026-01-23','qwen3-max-2025-09-23','qwen3-235b-a22b','qwen3-235b-a22b-thinking-2507','qwen3-235b-a22b-instruct-2507'],
+      'Qwen 3 Mid': ['qwen3-32b','qwen3-30b-a3b','qwen3-30b-a3b-thinking-2507','qwen3-30b-a3b-instruct-2507','qwen3-14b','qwen3-8b'],
+      'Qwen 3 Coder': ['qwen3-coder-next','qwen3-coder-480b-a35b-instruct','qwen3-coder-plus','qwen3-coder-plus-2025-09-23','qwen3-coder-plus-2025-07-22','qwen3-coder-flash','qwen3-coder-flash-2025-07-28','qwen3-coder-30b-a3b-instruct','qwen3-next-80b-a3b-thinking','qwen3-next-80b-a3b-instruct'],
+      'Qwen Plus/Turbo/Flash': ['qwen-plus','qwen-plus-latest','qwen-plus-2025-09-11','qwen-plus-2025-04-28','qwen-plus-2025-07-28','qwen-turbo','qwen-flash','qwen-flash-2025-07-28','qwen-max'],
+      'Qwen MT': ['qwen-mt-plus','qwen-mt-turbo','qwen-mt-flash','qwen-mt-lite'],
+      'Qwen Characters': ['qwen-plus-character','qwen-flash-character'],
+      'QwQ': ['qwq-plus'],
+    }
+  },
+  deepseek: {
+    label: 'DeepSeek',
+    groups: {
+      'DeepSeek V4': ['deepseek-v4-pro','deepseek-v4-flash'],
+      'DeepSeek V3': ['deepseek-v3.2'],
+    }
+  },
+  glm: {
+    label: 'GLM',
+    groups: { 'GLM-5': ['glm-5.1'] }
+  },
+  'qwen-vl': {
+    label: 'Qwen VL',
+    groups: {
+      'Qwen 3 VL': ['qwen3-vl-235b-a22b-thinking','qwen3-vl-235b-a22b-instruct','qwen3-vl-30b-a3b-thinking','qwen3-vl-30b-a3b-instruct','qwen3-vl-plus','qwen3-vl-plus-2025-09-23','qwen3-vl-plus-2025-12-19','qwen3-vl-flash','qwen3-vl-flash-2025-10-15','qwen3-vl-flash-2026-01-22','qwen3-vl-8b-thinking','qwen3-vl-8b-instruct'],
+      'Qwen VL Plus/Max/OCR': ['qwen-vl-plus','qwen-vl-max','qwen-vl-ocr','qwen-vl-ocr-2025-11-20'],
+    }
   }
-  
-  return `<p style="color:var(--text-muted);">No test interface available for this model type.</p>`;
+};
+
+const IMAGE_PROVIDERS = {
+  'wan-t2i': {
+    label: 'Wan · T2I',
+    groups: {
+      'Wan 2.7': ['wan2.7-image-pro','wan2.7-image'],
+      'Wan 2.6': ['wan2.6-t2i'],
+      'Wan 2.5 (async)': ['wan2.5-t2i-preview'],
+      'Wan 2.2 (async)': ['wan2.2-t2i-flash','wan2.2-t2i-plus'],
+      'Wan 2.1 (async)': ['wan2.1-t2i-turbo','wan2.1-t2i-plus'],
+      'Z-Image': ['z-image-turbo'],
+    }
+  },
+  'qwen-image': {
+    label: 'Qwen-Image',
+    groups: {
+      'Qwen-Image 2.0': ['qwen-image-2.0','qwen-image-2.0-2026-03-03','qwen-image-2.0-pro','qwen-image-2.0-pro-2026-03-03','qwen-image-2.0-pro-2026-04-22'],
+      'Qwen-Image Max': ['qwen-image-max','qwen-image-max-2025-12-30'],
+      'Qwen-Image Plus': ['qwen-image-plus','qwen-image-plus-2026-01-09'],
+      'Qwen-Image': ['qwen-image'],
+    }
+  },
+  'qwen-edit': {
+    label: 'Qwen-Edit',
+    groups: {
+      'Qwen-Image Edit Max': ['qwen-image-edit-max','qwen-image-edit-max-2026-01-16'],
+      'Qwen-Image Edit Plus': ['qwen-image-edit-plus','qwen-image-edit-plus-2025-10-30','qwen-image-edit-plus-2025-12-15'],
+      'Qwen-Image Edit': ['qwen-image-edit'],
+    }
+  }
+};
+
+const VIDEO_PROVIDERS = {
+  t2v: {
+    label: 'Text → Video',
+    groups: {
+      'Wan 2.7': ['wan2.7-t2v','wan2.7-t2v-2026-04-25'],
+      'Wan 2.6': ['wan2.6-t2v'],
+      'Wan 2.5': ['wan2.5-t2v-preview'],
+      'Wan 2.2': ['wan2.2-t2v-plus'],
+      'Wan 2.1': ['wan2.1-t2v-plus','wan2.1-t2v-turbo'],
+      'HappyHorse': ['happyhorse-1.1-t2v','happyhorse-1.0-t2v'],
+    }
+  },
+  i2v: {
+    label: 'Image → Video',
+    groups: {
+      'Wan 2.7': ['wan2.7-i2v','wan2.7-i2v-2026-04-25'],
+      'Wan 2.6': ['wan2.6-i2v','wan2.6-i2v-flash'],
+      'Wan 2.5': ['wan2.5-i2v-preview'],
+      'Wan 2.2': ['wan2.2-i2v-flash','wan2.2-i2v-plus'],
+      'Wan 2.1': ['wan2.1-i2v-turbo','wan2.1-i2v-plus'],
+      'HappyHorse': ['happyhorse-1.1-i2v','happyhorse-1.0-i2v'],
+    }
+  },
+  r2v: {
+    label: 'Reference → Video',
+    groups: {
+      'Wan 2.7': ['wan2.7-r2v'],
+      'Wan 2.6': ['wan2.6-r2v','wan2.6-r2v-flash'],
+      'HappyHorse': ['happyhorse-1.1-r2v','happyhorse-1.0-r2v'],
+    }
+  }
+};
+
+// ASYNC models that need polling
+const ASYNC_IMAGE_MODELS = ['wan2.5-t2i-preview','wan2.1-t2i-turbo','wan2.2-t2i-flash','wan2.2-t2i-plus','wan2.1-t2i-plus'];
+
+// ── State ────────────────────────────────────────────────────────────────────
+const state = {
+  currentPage: 'home',
+  chatProvider: 'qwen',
+  chatModel: 'qwen3-max',
+  chatHistory: [],
+  chatStreaming: false,
+  imageProvider: 'wan-t2i',
+  imageModel: 'wan2.7-image-pro',
+  videoProvider: 't2v',
+  videoModel: 'wan2.7-t2v',
+  omniHistory: [],
+  pollInterval: null,
+};
+
+// ── Routing ──────────────────────────────────────────────────────────────────
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  const el = document.getElementById('page-' + page);
+  if (el) el.classList.add('active');
+  const btn = document.querySelector(`.nav-link[data-page="${page}"]`);
+  if (btn) btn.classList.add('active');
+  state.currentPage = page;
+  window.scrollTo(0,0);
+  if (page === 'chat') initChatPage();
+  if (page === 'image') initImagePage();
+  if (page === 'video') initVideoPage();
 }
 
-function bindModalEvents(model) {
-  // Chat events
-  const chatInput = document.getElementById('chatInput');
-  const chatSend = document.getElementById('chatSend');
-  const chatClear = document.getElementById('chatClear');
-  
-  if (chatSend) {
-    chatSend.addEventListener('click', () => sendChatMessage(model));
-    chatInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendChatMessage(model);
-      }
-    });
-  }
-  if (chatClear) {
-    chatClear.addEventListener('click', () => {
-      const msgs = document.getElementById('chatMessages');
-      if (msgs) msgs.innerHTML = '<div class="empty">Start a conversation…</div>';
-      state.chatHistory = [];
-    });
-  }
-  
-  // Vision events
-  const visionBtn = document.getElementById('visionBtn');
-  if (visionBtn) {
-    visionBtn.addEventListener('click', () => generateImage(model));
-  }
-  
-  // Embedding events
-  const embedBtn = document.getElementById('embedBtn');
-  if (embedBtn) {
-    embedBtn.addEventListener('click', () => generateEmbedding(model));
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function buildGroupedOptions(groups) {
+  return Object.entries(groups).map(([grp, models]) =>
+    `<optgroup label="${esc(grp)}">${models.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</optgroup>`
+  ).join('');
+}
+
+// ── Health ───────────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    const ok = d.apiKeyConfigured ?? d.status === 'ok';
+    document.getElementById('healthDot').className = 'dot ' + (ok ? 'ok' : 'bad');
+    document.getElementById('healthLabel').textContent = ok ? 'ready' : 'no key';
+    if (d.workspace) document.getElementById('wsTag').textContent = d.workspace.slice(0,18) + '…';
+  } catch {
+    document.getElementById('healthDot').className = 'dot bad';
+    document.getElementById('healthLabel').textContent = 'offline';
   }
 }
 
-async function sendChatMessage(model) {
-  const input = document.getElementById('chatInput');
-  const msgs = document.getElementById('chatMessages');
-  const sendBtn = document.getElementById('chatSend');
-  
-  if (!input || !msgs || !sendBtn) return;
-  
-  const text = input.value.trim();
-  if (!text || state.isStreaming) return;
-  
-  input.value = '';
-  
-  // Add user message
-  const empty = msgs.querySelector('.empty');
+async function loadModelCount() {
+  try {
+    const r = await fetch('/models');
+    const d = await r.json();
+    const t = d.total || 0;
+    document.getElementById('heroTotal').textContent = t;
+    document.getElementById('footerTotal').textContent = t + ' models ready';
+    const llm = d.models?.filter(m=>m.category==='llm').length || 0;
+    document.getElementById('countChat').textContent = llm + ' models';
+  } catch {}
+}
+
+// ── CHAT PAGE ────────────────────────────────────────────────────────────────
+function initChatPage() {
+  setChatProvider(state.chatProvider);
+}
+
+function setChatProvider(p) {
+  state.chatProvider = p;
+  document.querySelectorAll('#chatProviderTabs .provider-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.provider === p);
+  });
+  const groups = CHAT_PROVIDERS[p]?.groups || {};
+  const sel = document.getElementById('chatModelSelect');
+  sel.innerHTML = buildGroupedOptions(groups);
+  const firstModel = Object.values(groups)[0]?.[0] || '';
+  sel.value = firstModel;
+  state.chatModel = firstModel;
+  updateChatIndicator();
+}
+
+function onChatModelChange() {
+  state.chatModel = document.getElementById('chatModelSelect').value;
+  updateChatIndicator();
+}
+
+function updateChatIndicator() {
+  document.getElementById('chatIndicator').textContent = state.chatModel + ' · Singapore · streaming';
+  document.getElementById('chatModelTag').textContent = CHAT_PROVIDERS[state.chatProvider]?.label || '';
+}
+
+function clearChat() {
+  state.chatHistory = [];
+  state.chatStreaming = false;
+  document.getElementById('chatMessages').innerHTML = `
+    <div class="chat-empty"><span class="icon">💬</span><span>Conversation cleared — start fresh</span></div>`;
+}
+
+function appendChatMsg(role, text, isError) {
+  const wrap = document.getElementById('chatMessages');
+  const empty = wrap.querySelector('.chat-empty');
   if (empty) empty.remove();
-  const userDiv = document.createElement('div');
-  userDiv.className = 'msg user';
-  userDiv.textContent = '🧑 ' + text;
-  msgs.appendChild(userDiv);
-  state.chatHistory.push({ role: 'user', content: text });
-  
-  sendBtn.disabled = true;
-  sendBtn.textContent = '…';
-  state.isStreaming = true;
-  
-  const respDiv = document.createElement('div');
-  respDiv.className = 'msg assistant';
-  respDiv.textContent = '🤖 ';
-  msgs.appendChild(respDiv);
-  let fullText = '';
-  
+  const div = document.createElement('div');
+  div.className = 'chat-msg-wrap ' + role + (isError ? ' error' : '');
+  div.innerHTML = `
+    <div class="chat-avatar">${role==='user'?'🧑':'🤖'}</div>
+    <div class="chat-bubble">${esc(text)}</div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+  return div.querySelector('.chat-bubble');
+}
+
+async function sendChat() {
+  if (state.chatStreaming) return;
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  appendChatMsg('user', text);
+  state.chatHistory.push({role:'user',content:text});
+  state.chatStreaming = true;
+  const btn = document.getElementById('chatSendBtn');
+  btn.disabled = true; btn.textContent = '…';
+
+  const bubble = appendChatMsg('assistant', '');
+  let full = '';
+
   try {
     const res = await fetch('/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: model.id,
-        messages: state.chatHistory,
-        stream: true,
-      }),
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model:state.chatModel, messages:state.chatHistory, stream:true})
     });
-    
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`${res.status} — ${errText}`);
-    }
-    if (!res.body) throw new Error('No response body');
-    
+    if (!res.ok) { const e = await res.text(); throw new Error(res.status+' '+e); }
     const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    
+    const dec = new TextDecoder();
+    let buf = '';
     while (true) {
-      const { done, value } = await reader.read();
+      const {done,value} = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const parts = buffer.split('\n\n');
-      buffer = parts.pop();
+      buf += dec.decode(value,{stream:true});
+      const parts = buf.split('\n\n'); buf = parts.pop();
       for (const part of parts) {
         const line = part.trim();
         if (!line.startsWith('data:')) continue;
         const payload = line.slice(5).trim();
-        if (payload === '[DONE]') continue;
+        if (payload==='[DONE]') continue;
         try {
-          const json = JSON.parse(payload);
-          const delta = json.choices?.[0]?.delta?.content || '';
-          if (delta) {
-            fullText += delta;
-            respDiv.textContent = '🤖 ' + fullText;
-            msgs.scrollTop = msgs.scrollHeight;
-          }
-        } catch (_) {}
+          const j = JSON.parse(payload);
+          const delta = j.choices?.[0]?.delta?.content||'';
+          if (delta) { full+=delta; bubble.textContent=full; document.getElementById('chatMessages').scrollTop=9999; }
+        } catch {}
       }
     }
-    
-    if (!fullText) {
-      respDiv.textContent = '🤖 (empty response)';
-    } else {
-      state.chatHistory.push({ role: 'assistant', content: fullText });
-    }
-  } catch (err) {
-    respDiv.className = 'msg error';
-    respDiv.textContent = '⚠️ ' + err.message;
+    if (!full) bubble.textContent = '(empty response)';
+    else state.chatHistory.push({role:'assistant',content:full});
+  } catch (e) {
+    bubble.parentElement.classList.add('error');
+    bubble.textContent = '⚠ '+e.message;
   }
-  
-  sendBtn.disabled = false;
-  sendBtn.textContent = 'Send';
-  state.isStreaming = false;
+  state.chatStreaming = false;
+  btn.disabled = false; btn.textContent = 'Send ➤';
   input.focus();
 }
 
-async function generateImage(model) {
-  const prompt = document.getElementById('visionPrompt');
-  const size = document.getElementById('visionSize');
-  const n = document.getElementById('visionN');
-  const result = document.getElementById('visionResult');
-  const btn = document.getElementById('visionBtn');
-  
-  if (!prompt || !result || !btn) return;
-  
-  const text = prompt.value.trim();
-  if (!text) { result.textContent = '⚠️ Please enter a prompt.'; return; }
-  
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if (e.key==='Enter'&&!e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+
+// ── IMAGE PAGE ────────────────────────────────────────────────────────────────
+function initImagePage() {
+  setImageProvider(state.imageProvider);
+}
+
+function setImageProvider(p) {
+  state.imageProvider = p;
+  document.querySelectorAll('#imageProviderTabs .provider-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.provider === p);
+  });
+  const groups = IMAGE_PROVIDERS[p]?.groups || {};
+  const sel = document.getElementById('imageModelSelect');
+  sel.innerHTML = buildGroupedOptions(groups);
+  const firstModel = Object.values(groups)[0]?.[0] || '';
+  sel.value = firstModel;
+  state.imageModel = firstModel;
+  onImageModelChange();
+  // Show upload for edit models
+  document.getElementById('imageEditUploadArea').style.display = p === 'qwen-edit' ? 'block' : 'none';
+}
+
+function onImageModelChange() {
+  state.imageModel = document.getElementById('imageModelSelect').value;
+  const isAsync = ASYNC_IMAGE_MODELS.includes(state.imageModel);
+  document.getElementById('imageModelTag').textContent = isAsync ? 'async · polling' : 'sync';
+}
+
+async function generateImage() {
+  const prompt = document.getElementById('imagePrompt').value.trim();
+  if (!prompt) return;
+  const size = document.getElementById('imageSize').value;
+  const n = parseInt(document.getElementById('imageCount').value);
+  const btn = document.getElementById('imageGenBtn');
+  const out = document.getElementById('imageOutput');
+  const pollStatus = document.getElementById('imagePollStatus');
+
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>Generating…';
-  result.style.color = 'var(--text-muted)';
-  result.textContent = 'Generating image…';
-  
+  btn.innerHTML = '<span class="spinner"></span> Generating…';
+  out.innerHTML = '<div class="placeholder"><span class="icon">⏳</span><div>Sending request…</div></div>';
+  pollStatus.style.display = 'none';
+
+  const payload = {model: state.imageModel, prompt, size, n};
+  if (state.imageProvider === 'qwen-edit') {
+    const url = document.getElementById('imageEditUrl').value.trim();
+    if (url) payload.image = url;
+  }
+
   try {
     const res = await fetch('/v1/images/generations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: model.id,
-        prompt: text,
-        size: size?.value || '1024*1024',
-        n: parseInt(n?.value || '1'),
-      }),
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
     });
-    
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || 'Generation failed');
-    
-    const images = data.data || [];
-    if (!images.length) throw new Error('No images returned');
-    
-    result.style.color = 'var(--text)';
-    result.innerHTML = images.map(img => {
-      const src = img.url || img.b64_json;
-      if (!src) return '';
-      return `<img src="${src}" style="max-width:100%;border-radius:var(--radius-sm);margin-top:6px;" alt="Generated image" />`;
-    }).join('');
-  } catch (err) {
-    result.style.color = 'var(--red)';
-    result.textContent = '❌ ' + err.message;
+    if (!res.ok) throw new Error(data.error?.message || JSON.stringify(data));
+
+    if (data.task_id) {
+      // Async — poll
+      pollStatus.style.display = 'block';
+      out.innerHTML = '<div class="placeholder"><span class="icon">⏳</span><div>Task submitted — polling for result…</div></div>';
+      await pollImageTask(data.task_id, out, pollStatus);
+    } else if (data.data?.length) {
+      renderImages(data.data, out);
+    } else {
+      throw new Error('No images in response');
+    }
+  } catch (e) {
+    out.innerHTML = `<div class="placeholder" style="color:var(--red)"><span class="icon">❌</span><div>${esc(e.message)}</div></div>`;
   }
-  
   btn.disabled = false;
-  btn.innerHTML = '🎨 Generate Image';
+  btn.innerHTML = '🎨 Generate';
+  pollStatus.style.display = 'none';
 }
 
-async function generateEmbedding(model) {
-  const text = document.getElementById('embedText');
-  const result = document.getElementById('embedResult');
-  const btn = document.getElementById('embedBtn');
-  
-  if (!text || !result || !btn) return;
-  
-  const input = text.value.trim();
-  if (!input) { result.textContent = '⚠️ Please enter some text.'; return; }
-  
+async function pollImageTask(taskId, out, statusEl) {
+  let attempts = 0;
+  while (attempts < 60) {
+    await new Promise(r => setTimeout(r, 3000));
+    attempts++;
+    statusEl.textContent = `Polling… attempt ${attempts}/60 (task: ${taskId.slice(0,12)}…)`;
+    try {
+      const r = await fetch('/v1/images/task/'+taskId);
+      const d = await r.json();
+      if (d.status === 'SUCCEEDED' && d.data?.length) {
+        renderImages(d.data, out);
+        return;
+      }
+      if (d.status === 'FAILED') throw new Error('Task failed: ' + JSON.stringify(d));
+    } catch (e) {
+      out.innerHTML = `<div class="placeholder" style="color:var(--red)"><span class="icon">❌</span><div>${esc(e.message)}</div></div>`;
+      return;
+    }
+  }
+  out.innerHTML = `<div class="placeholder" style="color:var(--amber)"><span class="icon">⏰</span><div>Timed out after 3 minutes</div></div>`;
+}
+
+function renderImages(images, out) {
+  if (images.length === 1) {
+    out.innerHTML = `<img src="${esc(images[0].url)}" alt="Generated image" />`;
+  } else {
+    out.innerHTML = `<div class="img-grid">${images.map(i=>`<img src="${esc(i.url)}" alt="Generated"/>`).join('')}</div>`;
+  }
+}
+
+// ── VIDEO PAGE ────────────────────────────────────────────────────────────────
+function initVideoPage() {
+  setVideoProvider(state.videoProvider);
+}
+
+function setVideoProvider(p) {
+  state.videoProvider = p;
+  document.querySelectorAll('#videoProviderTabs .provider-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.provider === p);
+  });
+  const groups = VIDEO_PROVIDERS[p]?.groups || {};
+  const sel = document.getElementById('videoModelSelect');
+  sel.innerHTML = buildGroupedOptions(groups);
+  const firstModel = Object.values(groups)[0]?.[0] || '';
+  sel.value = firstModel;
+  state.videoModel = firstModel;
+  // Show image URL for I2V/R2V
+  document.getElementById('videoImgUrlArea').style.display = (p==='i2v'||p==='r2v') ? 'block' : 'none';
+}
+
+async function generateVideo() {
+  const prompt = document.getElementById('videoPrompt').value.trim();
+  if (!prompt) return;
+  const model = document.getElementById('videoModelSelect').value;
+  const btn = document.getElementById('videoGenBtn');
+  const out = document.getElementById('videoOutput');
+  const imgUrl = document.getElementById('videoImgUrl')?.value?.trim();
+
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>Generating…';
-  result.style.color = 'var(--text-muted)';
-  result.textContent = 'Generating embedding…';
-  
+  btn.innerHTML = '<span class="spinner"></span> Submitting…';
+  out.innerHTML = '<span style="font-size:36px;display:block;margin-bottom:10px;opacity:.3">⏳</span>Submitting video generation task…';
+
+  // Video models use a different API path — submit to images/generations for now
+  // as the proxy doesn't have a dedicated video endpoint yet
+  const payload = {model, prompt};
+  if (imgUrl) payload.img_url = imgUrl;
+
+  try {
+    const res = await fetch('/v1/images/generations', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || JSON.stringify(data));
+    if (data.task_id) {
+      out.innerHTML = `<div style="text-align:center"><span style="font-size:24px">🎬</span><br/><br/>Task ID: <code style="font-family:var(--mono);font-size:11px;color:var(--jade)">${esc(data.task_id)}</code><br/><br/>Polling for result…</div>`;
+      await pollVideoTask(data.task_id, out);
+    } else {
+      out.innerHTML = `<pre style="font-size:11px;color:var(--text2);white-space:pre-wrap">${esc(JSON.stringify(data,null,2))}</pre>`;
+    }
+  } catch (e) {
+    out.innerHTML = `<span style="color:var(--red)">❌ ${esc(e.message)}</span>`;
+  }
+  btn.disabled = false;
+  btn.innerHTML = '🎬 Generate Video';
+}
+
+async function pollVideoTask(taskId, out) {
+  let attempts = 0;
+  while (attempts < 120) {
+    await new Promise(r => setTimeout(r, 5000));
+    attempts++;
+    try {
+      const r = await fetch('/v1/images/task/'+taskId);
+      const d = await r.json();
+      const status = d.status || d.output?.task_status;
+      if (status === 'SUCCEEDED') {
+        const videoUrl = d.data?.[0]?.url || d.output?.results?.[0]?.url;
+        if (videoUrl) {
+          out.innerHTML = `<video controls autoplay><source src="${esc(videoUrl)}"/>Your browser does not support video.</video>`;
+        } else {
+          out.innerHTML = `<pre style="font-size:11px;color:var(--text2)">${esc(JSON.stringify(d,null,2))}</pre>`;
+        }
+        return;
+      }
+      if (status === 'FAILED') throw new Error('Task failed');
+      out.querySelector('div') && (out.querySelector('div').lastChild.textContent = `Polling… attempt ${attempts} · status: ${status||'pending'}`);
+    } catch (e) {
+      out.innerHTML = `<span style="color:var(--red)">❌ ${esc(e.message)}</span>`;
+      return;
+    }
+  }
+  out.innerHTML = `<span style="color:var(--amber)">⏰ Timed out</span>`;
+}
+
+// ── OMNI ─────────────────────────────────────────────────────────────────────
+function clearOmni() {
+  state.omniHistory = [];
+  document.getElementById('omniMessages').innerHTML = `
+    <div class="chat-empty"><span class="icon">🌐</span><span>Cleared — start fresh</span></div>`;
+}
+
+function appendOmniMsg(role, text) {
+  const wrap = document.getElementById('omniMessages');
+  const empty = wrap.querySelector('.chat-empty');
+  if (empty) empty.remove();
+  const div = document.createElement('div');
+  div.className = 'chat-msg-wrap ' + role;
+  div.innerHTML = `<div class="chat-avatar">${role==='user'?'🧑':'🌐'}</div><div class="chat-bubble">${esc(text)}</div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+  return div.querySelector('.chat-bubble');
+}
+
+async function sendOmni() {
+  const input = document.getElementById('omniInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  const model = document.getElementById('omniModelSelect').value;
+  document.getElementById('omniIndicator').textContent = model + ' · text mode';
+  appendOmniMsg('user', text);
+  state.omniHistory.push({role:'user',content:text});
+  const bubble = appendOmniMsg('assistant','');
+  let full = '';
+  try {
+    const res = await fetch('/v1/chat/completions', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model, messages:state.omniHistory, stream:true})
+    });
+    if (!res.ok) throw new Error((await res.text()));
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value,{stream:true});
+      const parts = buf.split('\n\n'); buf = parts.pop();
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (payload==='[DONE]') continue;
+        try {
+          const j = JSON.parse(payload);
+          const delta = j.choices?.[0]?.delta?.content||'';
+          if (delta) { full+=delta; bubble.textContent=full; document.getElementById('omniMessages').scrollTop=9999; }
+        } catch {}
+      }
+    }
+    if (!full) bubble.textContent='(empty response)';
+    else state.omniHistory.push({role:'assistant',content:full});
+  } catch (e) {
+    bubble.parentElement.classList.add('error');
+    bubble.textContent = '⚠ '+e.message;
+  }
+}
+
+document.getElementById('omniInput').addEventListener('keydown', e => {
+  if (e.key==='Enter'&&!e.shiftKey) { e.preventDefault(); sendOmni(); }
+});
+
+// ── EMBED ─────────────────────────────────────────────────────────────────────
+function setEmbedMode(mode) { /* tabs handled by model select value */ }
+
+async function generateEmbed() {
+  const input = document.getElementById('embedInput').value.trim();
+  if (!input) return;
+  const model = document.getElementById('embedModelSelect').value;
+  const btn = document.getElementById('embedBtn');
+  const result = document.getElementById('embedResult');
+  const dims = document.getElementById('embedDims');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Generating…';
+  result.textContent = 'Generating…'; result.style.color = 'var(--text3)';
+  dims.style.display = 'none';
   try {
     const res = await fetch('/v1/embeddings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: model.id,
-        input: input,
-      }),
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model, input})
     });
-    
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || 'Generation failed');
-    
-    const vector = data.data?.[0]?.embedding;
-    if (!vector) throw new Error('No embedding in response');
-    
-    const preview = vector.slice(0, 8).map(v => v.toFixed(6)).join(', ');
-    result.style.color = 'var(--text)';
-    result.innerHTML = `<span style="color:var(--jade);">${vector.length} dimensions</span>\n[${preview}, …]`;
-  } catch (err) {
+    if (!res.ok) throw new Error(data.error?.message || JSON.stringify(data));
+    const vec = data.data?.[0]?.embedding;
+    if (!vec) throw new Error('No embedding in response');
+    dims.style.display = 'block';
+    dims.textContent = vec.length + ' dimensions · model: ' + model;
+    const preview = vec.slice(0,12).map(v=>v.toFixed(6)).join(', ');
+    result.style.color = 'var(--text2)';
+    result.textContent = '[' + preview + (vec.length>12 ? ',\n  … (' + (vec.length-12) + ' more values)' : '') + '\n]';
+  } catch (e) {
     result.style.color = 'var(--red)';
-    result.textContent = '❌ ' + err.message;
+    result.textContent = '❌ '+e.message;
   }
-  
-  btn.disabled = false;
-  btn.innerHTML = '📊 Generate Embedding';
+  btn.disabled = false; btn.innerHTML = '📊 Generate Embedding';
 }
 
-// ── Modal Controls ─────────────────────────────────────────────────────────
-dom.modalClose.addEventListener('click', () => dom.modalOverlay.classList.remove('active'));
-dom.modalOverlay.addEventListener('click', (e) => {
-  if (e.target === dom.modalOverlay) dom.modalOverlay.classList.remove('active');
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') dom.modalOverlay.classList.remove('active');
+// ── HERO CHAT ─────────────────────────────────────────────────────────────────
+const HERO_MODELS = ['qwen3-max','qwen3.7-max','qwen3-235b-a22b','deepseek-v4-pro','qwq-plus'];
+let heroModelIdx = 0;
+let heroChatHistory = [];
+let heroStreaming = false;
+
+document.getElementById('heroModelLabel').addEventListener('click', () => {
+  heroModelIdx = (heroModelIdx + 1) % HERO_MODELS.length;
+  document.getElementById('heroModelLabel').textContent = HERO_MODELS[heroModelIdx];
 });
 
-// ── Tab Events ─────────────────────────────────────────────────────────────
-dom.tabBar.addEventListener('click', e => {
-  const tab = e.target.closest('.tab');
-  if (!tab) return;
-  state.activeTab = tab.dataset.tab;
-  applyFilters();
-  render();
+document.getElementById('heroInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); heroChat(); }
 });
 
-// ── Stats Click to Switch Tab ─────────────────────────────────────────────
-document.querySelectorAll('.stat-card[data-tab]').forEach(el => {
-  el.addEventListener('click', () => {
-    const tab = el.dataset.tab;
-    state.activeTab = tab;
-    // Update tab UI
-    $$('#tabBar .tab').forEach(t => {
-      t.classList.toggle('active', t.dataset.tab === tab);
-    });
-    applyFilters();
-    render();
-  });
-});
+function appendHeroMsg(role, text) {
+  const wrap = document.getElementById('heroMsgs');
+  const div = document.createElement('div');
+  div.className = 'wmsg ' + role;
+  div.textContent = text;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+  return div;
+}
 
-// ── Search ─────────────────────────────────────────────────────────────────
-dom.searchInput.addEventListener('input', e => {
-  state.search = e.target.value.trim().toLowerCase();
-  applyFilters();
-  render();
-});
-
-// ── Sort ───────────────────────────────────────────────────────────────────
-document.querySelector('thead')?.addEventListener('click', e => {
-  const th = e.target.closest('th[data-sort]');
-  if (!th) return;
-  const key = th.dataset.sort;
-  state.sortAsc = state.sortKey === key ? !state.sortAsc : true;
-  state.sortKey = key;
-  applyFilters();
-  render();
-});
-
-// ── Refresh ────────────────────────────────────────────────────────────────
-dom.refreshBtn.addEventListener('click', () => {
-  dom.refreshBtn.textContent = '⟳ Loading…';
-  dom.refreshBtn.disabled = true;
-  loadModels().finally(() => {
-    dom.refreshBtn.textContent = '⟳ Refresh';
-    dom.refreshBtn.disabled = false;
-  });
-});
-
-// ── Health Check ───────────────────────────────────────────────────────────
-async function checkHealth() {
+async function heroChat() {
+  if (heroStreaming) return;
+  const input = document.getElementById('heroInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  const model = HERO_MODELS[heroModelIdx];
+  appendHeroMsg('user', text);
+  heroChatHistory.push({role:'user',content:text});
+  heroStreaming = true;
+  document.getElementById('heroSend').disabled = true;
+  const bubble = appendHeroMsg('assistant','');
+  let full = '';
   try {
-    const res = await fetch('/health');
-    const data = await res.json();
-    const ok = data.apiKeyConfigured ?? data.status === 'ok';
-    dom.healthDot.className = 'dot ' + (ok ? 'ok' : 'bad');
-    dom.healthLabel.textContent = ok ? 'ready' : 'no API key';
-    if (data.workspace) dom.workspaceLabel.textContent = data.workspace;
-  } catch (_) {
-    dom.healthDot.className = 'dot bad';
-    dom.healthLabel.textContent = 'unreachable';
+    const res = await fetch('/v1/chat/completions', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model, messages: heroChatHistory, stream:true})
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value,{stream:true});
+      const parts = buf.split('\n\n'); buf = parts.pop();
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (payload==='[DONE]') continue;
+        try {
+          const j = JSON.parse(payload);
+          const delta = j.choices?.[0]?.delta?.content||'';
+          if (delta) { full+=delta; bubble.textContent=full; document.getElementById('heroMsgs').scrollTop=9999; }
+        } catch {}
+      }
+    }
+    if (!full) bubble.textContent='(empty)';
+    else heroChatHistory.push({role:'assistant',content:full});
+  } catch (e) {
+    bubble.className = 'wmsg error';
+    bubble.textContent = '⚠ '+e.message;
   }
+  heroStreaming = false;
+  document.getElementById('heroSend').disabled = false;
 }
 
-// ── Init ───────────────────────────────────────────────────────────────────
-loadModels();
+// ── INIT ──────────────────────────────────────────────────────────────────────
 checkHealth();
+loadModelCount();
 setInterval(checkHealth, 30000);
+
+// Hash routing
+function handleHash() {
+  const h = window.location.hash.slice(1);
+  if (h && document.getElementById('page-'+h)) navigate(h);
+}
+window.addEventListener('hashchange', handleHash);
+handleHash();
 </script>
 </body>
 </html>
