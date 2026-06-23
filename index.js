@@ -14,19 +14,15 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY;
 
-// ── Base URLs ─────────────────────────────────────────────────────────────────
-// Compatible-mode (OpenAI-compatible): chat, embeddings
-const ALIBABA_COMPAT_URL =
-  process.env.ALIBABA_BASE_URL ||
-  "https://dashscope-us.aliyuncs.com/compatible-mode/v1";
+// ── Base URLs for US (Virginia) Region ──────────────────────────────────────
+// US Virginia: https://dashscope-us.aliyuncs.com
+const ALIBABA_BASE_URL = "https://dashscope-us.aliyuncs.com";
 
-// Native DashScope task API: image gen, ASR file-trans, TTS, video
-const DASHSCOPE_NATIVE_URL =
-  process.env.DASHSCOPE_NATIVE_URL ||
-  "https://dashscope-intl.aliyuncs.com/api/v1";
-
-// ── Multer (in-memory file uploads for ASR) ───────────────────────────────────
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
+// ── Multer (in-memory file uploads) ──────────────────────────────────────────
+const upload = multer({ 
+  storage: multer.memoryStorage(), 
+  limits: { fileSize: 200 * 1024 * 1024 } 
+});
 
 // ── In-memory usage tracking ──────────────────────────────────────────────────
 const usageTracker = new Map();
@@ -103,19 +99,18 @@ app.get("/", (req, res) => {
   res.json({
     name: "Sanjay AI Hub — Alibaba Cloud Model Studio Proxy",
     version: "2.0.0",
-    region: "us-east-1 (Virginia)",
-    compatUrl: ALIBABA_COMPAT_URL,
+    region: "US (Virginia)",
+    baseUrl: ALIBABA_BASE_URL,
     endpoints: {
       health:      "GET  /health",
       models:      "GET  /models",
       usage:       "GET  /usage",
-      chat:        "POST /v1/chat/completions   (streaming ✓)",
+      chat:        "POST /v1/chat/completions",
       embeddings:  "POST /v1/embeddings",
-      asrFile:     "POST /v1/audio/transcriptions  (multipart/form-data)",
+      asr:         "POST /v1/audio/transcriptions",
       tts:         "POST /v1/audio/speech",
       imageGen:    "POST /v1/images/generations",
       videoGen:    "POST /v1/videos/generations",
-      videoPoll:   "GET  /v1/videos/task/:taskId",
     },
   });
 });
@@ -126,18 +121,19 @@ app.get("/health", (req, res) => {
     status: "ok",
     timestamp: new Date().toISOString(),
     apiKeyConfigured: !!ALIBABA_API_KEY,
-    region: "us-east-1 (Virginia)",
-    compatUrl: ALIBABA_COMPAT_URL,
+    region: "US (Virginia)",
+    baseUrl: ALIBABA_BASE_URL,
   });
 });
 
 // ── Model catalogue ───────────────────────────────────────────────────────────
 app.get("/models", (req, res) => {
-  const { category, hasFreeQuota } = req.query;
+  const { category } = req.query;
   let list = MODELS;
-  if (category)              list = list.filter((m) => m.category.toLowerCase() === category.toLowerCase());
-  if (hasFreeQuota === "true") list = list.filter((m) => m.freeQuota);
-  res.json({ total: list.length, models: list });
+  if (category) {
+    list = list.filter((m) => m.category.toLowerCase() === category.toLowerCase());
+  }
+  res.json(list);
 });
 
 app.get("/models/:id", (req, res) => {
@@ -157,15 +153,7 @@ app.get("/usage", (req, res) => {
   res.json({ totalModels: usageTracker.size, usage: getAllUsage() });
 });
 
-app.get("/usage/:modelId", (req, res) => {
-  const record = getUsageRecord(req.params.modelId);
-  const model  = getModelById(req.params.modelId);
-  res.json({ ...record, modelName: model?.name || req.params.modelId, category: model?.category || "unknown" });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ── /v1/chat/completions  (OpenAI-compatible, supports streaming) ─────────────
-// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/chat/completions ──────────────────────────────────────────────────────
 app.post("/v1/chat/completions", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
@@ -174,19 +162,17 @@ app.post("/v1/chat/completions", async (req, res) => {
   if (!messages) return res.status(400).json({ error: "messages is required" });
 
   const modelInfo = getModelById(model);
-  console.log(`➜ chat/completions  model=${model}  stream=${stream}  category=${modelInfo?.category || "unknown"}`);
+  console.log(`➜ chat  model=${model}  stream=${stream}`);
 
   try {
-    const upstreamRes = await fetch(`${ALIBABA_COMPAT_URL}/chat/completions`, {
+    const upstreamRes = await fetch(`${ALIBABA_BASE_URL}/compatible-mode/v1/chat/completions`, {
       method: "POST",
       headers: aliHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ model, messages, stream, ...options }),
     });
 
-    // ── Streaming path ────────────────────────────────────────────────────
     if (stream) {
       if (!upstreamRes.ok) {
-        // Try to forward the error body
         const errText = await upstreamRes.text();
         console.error(`❌ upstream ${upstreamRes.status}:`, errText);
         recordError(model);
@@ -198,11 +184,10 @@ app.post("/v1/chat/completions", async (req, res) => {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
         Connection: "keep-alive",
-        "X-Accel-Buffering": "no", // disable nginx buffering on Railway
+        "X-Accel-Buffering": "no",
       });
       res.flushHeaders();
 
-      // Pipe SSE chunks straight through to the client
       upstreamRes.body.on("data", (chunk) => res.write(chunk));
       upstreamRes.body.on("end",  () => res.end());
       upstreamRes.body.on("error", (err) => {
@@ -213,7 +198,6 @@ app.post("/v1/chat/completions", async (req, res) => {
       return;
     }
 
-    // ── Non-streaming path ────────────────────────────────────────────────
     const data = await upstreamRes.json();
     if (!upstreamRes.ok) {
       recordError(model);
@@ -232,9 +216,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // ── /v1/embeddings ────────────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────────────────────────────
 app.post("/v1/embeddings", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
@@ -245,7 +227,7 @@ app.post("/v1/embeddings", async (req, res) => {
   console.log(`➜ embeddings  model=${model}`);
 
   try {
-    const upstreamRes = await fetch(`${ALIBABA_COMPAT_URL}/embeddings`, {
+    const upstreamRes = await fetch(`${ALIBABA_BASE_URL}/compatible-mode/v1/embeddings`, {
       method: "POST",
       headers: aliHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ model, input, ...options }),
@@ -269,23 +251,18 @@ app.post("/v1/embeddings", async (req, res) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ── /v1/audio/transcriptions  (ASR — file upload) ────────────────────────────
-// Docs: https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api
-// DashScope native endpoint, not compatible-mode.
-// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/audio/transcriptions ──────────────────────────────────────────────────
 app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const model    = req.body.model || "qwen3-asr-flash";
+  const model = req.body.model || "qwen3-asr-flash";
   const language = req.body.language || "auto";
 
-  if (!req.file) return res.status(400).json({ error: "file is required (multipart/form-data)" });
+  if (!req.file) return res.status(400).json({ error: "file is required" });
 
-  console.log(`➜ ASR  model=${model}  file=${req.file.originalname}  size=${req.file.size}`);
+  console.log(`➜ ASR  model=${model}  file=${req.file.originalname}`);
 
   try {
-    // DashScope ASR accepts multipart upload directly
     const form = new FormData();
     form.append("model", model);
     form.append("file", req.file.buffer, {
@@ -295,7 +272,7 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
     if (language && language !== "auto") form.append("language", language);
 
     const upstreamRes = await fetch(
-      `${DASHSCOPE_NATIVE_URL}/services/audio/asr/transcription`,
+      `${ALIBABA_BASE_URL}/api/v1/services/audio/asr/transcription`,
       {
         method: "POST",
         headers: { ...aliHeaders(), ...form.getHeaders() },
@@ -306,18 +283,12 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
     const data = await upstreamRes.json();
     if (!upstreamRes.ok) {
       recordError(model);
-      console.error(`❌ ASR upstream ${upstreamRes.status}:`, data);
+      console.error(`❌ ASR ${upstreamRes.status}:`, data);
       return res.status(upstreamRes.status).json(data);
     }
 
-    // Normalize to OpenAI-compatible shape: { text: "..." }
-    const text =
-      data.output?.results?.[0]?.transcription ||
-      data.output?.text ||
-      data.text ||
-      "";
-
-    updateUsage(model, 0, 0); // tokens not reported for ASR
+    const text = data.output?.results?.[0]?.transcription || data.output?.text || data.text || "";
+    updateUsage(model, 0, 0);
     console.log(`✓ ASR ok  chars=${text.length}`);
     res.json({ text, raw: data });
   } catch (err) {
@@ -327,25 +298,21 @@ app.post("/v1/audio/transcriptions", upload.single("file"), async (req, res) => 
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ── /v1/audio/speech  (TTS) ───────────────────────────────────────────────────
-// Docs: https://www.alibabacloud.com/help/en/model-studio/qwen-tts-api
-// DashScope native, returns audio bytes.
-// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/audio/speech ──────────────────────────────────────────────────────────
 app.post("/v1/audio/speech", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
   const { model = "qwen3-tts", input, voice = "longhua", speed = 1.0, format = "mp3" } = req.body;
-  if (!input) return res.status(400).json({ error: "input (text) is required" });
+  if (!input) return res.status(400).json({ error: "input is required" });
 
-  console.log(`➜ TTS  model=${model}  voice=${voice}  chars=${input.length}`);
+  console.log(`➜ TTS  model=${model}  chars=${input.length}`);
 
   try {
     const upstreamRes = await fetch(
-      `${DASHSCOPE_NATIVE_URL}/services/audio/tts/call`,
+      `${ALIBABA_BASE_URL}/api/v1/services/audio/tts/call`,
       {
         method: "POST",
-        headers: aliHeaders({ "Content-Type": "application/json", "X-DashScope-DataInspection": "enable" }),
+        headers: aliHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           model,
           input: { text: input },
@@ -357,11 +324,10 @@ app.post("/v1/audio/speech", async (req, res) => {
     if (!upstreamRes.ok) {
       const errData = await upstreamRes.json().catch(() => ({}));
       recordError(model);
-      console.error(`❌ TTS upstream ${upstreamRes.status}:`, errData);
+      console.error(`❌ TTS ${upstreamRes.status}:`, errData);
       return res.status(upstreamRes.status).json(errData);
     }
 
-    // DashScope TTS returns audio bytes directly
     const contentType = upstreamRes.headers.get("content-type") || "audio/mpeg";
     res.set("Content-Type", contentType);
 
@@ -379,26 +345,18 @@ app.post("/v1/audio/speech", async (req, res) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ── /v1/images/generations  (text-to-image) ──────────────────────────────────
-// Docs: https://www.alibabacloud.com/help/en/model-studio/text-to-image
-// Async task: submit → poll for result.
-// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/images/generations ────────────────────────────────────────────────────
 app.post("/v1/images/generations", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const { model = "qwen-image-2.0", prompt, n = 1, size = "1024*1024" } = req.body;
+  const { model = "wan2.5-t2i-preview", prompt, n = 1, size = "1024*1024" } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  // DashScope uses "1024*1024" format instead of "1024x1024"
-  const dashSize = size.replace("x", "*");
-
-  console.log(`➜ image gen  model=${model}  size=${dashSize}  n=${n}`);
+  console.log(`➜ image gen  model=${model}  size=${size}`);
 
   try {
-    // 1. Submit the task
     const submitRes = await fetch(
-      `${DASHSCOPE_NATIVE_URL}/services/aigc/text2image/image-synthesis`,
+      `${ALIBABA_BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`,
       {
         method: "POST",
         headers: aliHeaders({
@@ -408,7 +366,7 @@ app.post("/v1/images/generations", async (req, res) => {
         body: JSON.stringify({
           model,
           input: { prompt },
-          parameters: { size: dashSize, n },
+          parameters: { size, n },
         }),
       }
     );
@@ -426,16 +384,13 @@ app.post("/v1/images/generations", async (req, res) => {
       return res.status(502).json({ error: "No task_id in response", raw: submitData });
     }
 
-    console.log(`  task_id=${taskId}  polling…`);
-
-    // 2. Poll until done (max 60 s)
-    const result = await pollTask(taskId, "image");
+    // Poll for result (max 60 seconds)
+    const result = await pollTask(taskId);
     if (result.error) {
       recordError(model);
       return res.status(500).json(result);
     }
 
-    // 3. Normalise to OpenAI shape: { data: [{ url }] }
     const images = (result.output?.results || []).map((r) => ({ url: r.url }));
     updateUsage(model, 0, 0);
     console.log(`✓ image gen ok  count=${images.length}`);
@@ -447,21 +402,18 @@ app.post("/v1/images/generations", async (req, res) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ── /v1/videos/generations  (text-to-video) ──────────────────────────────────
-// Docs: https://www.alibabacloud.com/help/en/model-studio/wan-api
-// ─────────────────────────────────────────────────────────────────────────────
+// ── /v1/videos/generations ────────────────────────────────────────────────────
 app.post("/v1/videos/generations", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const { model = "wan2.6-t2v", prompt, duration = 5, resolution = "720p" } = req.body;
+  const { model = "wan2.5-t2v-preview", prompt, duration = 5, resolution = "720p" } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
 
-  console.log(`➜ video gen  model=${model}  duration=${duration}s  res=${resolution}`);
+  console.log(`➜ video gen  model=${model}  duration=${duration}s`);
 
   try {
     const submitRes = await fetch(
-      `${DASHSCOPE_NATIVE_URL}/services/aigc/video-generation/video-synthesis`,
+      `${ALIBABA_BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`,
       {
         method: "POST",
         headers: aliHeaders({
@@ -489,8 +441,6 @@ app.post("/v1/videos/generations", async (req, res) => {
       return res.status(502).json({ error: "No task_id in response", raw: submitData });
     }
 
-    console.log(`  task_id=${taskId}  returning to client for polling`);
-    // Return immediately so the frontend can poll — video tasks take minutes
     res.json({ task_id: taskId, status: "PENDING", output: { task_id: taskId, task_status: "PENDING" } });
   } catch (err) {
     recordError(model);
@@ -499,16 +449,15 @@ app.post("/v1/videos/generations", async (req, res) => {
   }
 });
 
-// ── /v1/videos/task/:taskId  (poll video task) ───────────────────────────────
+// ── Poll task ──────────────────────────────────────────────────────────────────
 app.get("/v1/videos/task/:taskId", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
   const { taskId } = req.params;
-  console.log(`➜ poll video task  task_id=${taskId}`);
 
   try {
     const pollRes = await fetch(
-      `${DASHSCOPE_NATIVE_URL}/tasks/${taskId}`,
+      `${ALIBABA_BASE_URL}/api/v1/tasks/${taskId}`,
       { headers: aliHeaders() }
     );
 
@@ -518,17 +467,15 @@ app.get("/v1/videos/task/:taskId", async (req, res) => {
       return res.status(pollRes.status).json(data);
     }
 
-    // Normalize: extract video_url if succeeded
-    const status    = data.output?.task_status;
-    const videoUrl  = data.output?.video_url || data.output?.results?.[0]?.url;
-    console.log(`  task_status=${status}  url=${videoUrl || "(none)"}`);
+    const status = data.output?.task_status;
+    const videoUrl = data.output?.video_url || data.output?.results?.[0]?.url;
 
     res.json({
-      task_id:    taskId,
+      task_id: taskId,
       status,
-      video_url:  videoUrl || null,
-      output:     data.output,
-      raw:        data,
+      video_url: videoUrl || null,
+      output: data.output,
+      raw: data,
     });
   } catch (err) {
     console.error("❌ poll error:", err.message);
@@ -536,23 +483,23 @@ app.get("/v1/videos/task/:taskId", async (req, res) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ── Shared task-poller for synchronous wait (used by image gen) ───────────────
-// ─────────────────────────────────────────────────────────────────────────────
-async function pollTask(taskId, type = "image", maxAttempts = 24, intervalMs = 2500) {
+// ── Shared poll helper ────────────────────────────────────────────────────────
+async function pollTask(taskId, maxAttempts = 30, intervalMs = 2000) {
   for (let i = 0; i < maxAttempts; i++) {
     await new Promise((r) => setTimeout(r, intervalMs));
     try {
-      const pollRes  = await fetch(`${DASHSCOPE_NATIVE_URL}/tasks/${taskId}`, { headers: aliHeaders() });
+      const pollRes = await fetch(`${ALIBABA_BASE_URL}/api/v1/tasks/${taskId}`, { 
+        headers: aliHeaders() 
+      });
       const pollData = await pollRes.json();
-      const status   = pollData.output?.task_status;
+      const status = pollData.output?.task_status;
 
       console.log(`  poll[${i + 1}]  status=${status}`);
 
       if (status === "SUCCEEDED") return pollData;
-      if (status === "FAILED")    return { error: pollData.output?.message || "Task failed", raw: pollData };
+      if (status === "FAILED") return { error: pollData.output?.message || "Task failed", raw: pollData };
     } catch (err) {
-      console.error(`  poll[${i + 1}] error:`, err.message);
+      console.error(`poll[${i + 1}] error:`, err.message);
     }
   }
   return { error: `Timed out after ${maxAttempts} polls`, task_id: taskId };
@@ -567,19 +514,11 @@ app.use((req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`\n🚀  Sanjay AI Hub — Alibaba Cloud Model Studio Proxy`);
   console.log(`   Port        : ${PORT}`);
-  console.log(`   Compat URL  : ${ALIBABA_COMPAT_URL}`);
-  console.log(`   Native URL  : ${DASHSCOPE_NATIVE_URL}`);
-  console.log(`   API key     : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING — set ALIBABA_API_KEY"}`);
-  console.log(`\n   GET  /health`);
-  console.log(`   GET  /models`);
-  console.log(`   GET  /usage`);
-  console.log(`   POST /v1/chat/completions   (streaming ✓)`);
-  console.log(`   POST /v1/embeddings`);
-  console.log(`   POST /v1/audio/transcriptions`);
-  console.log(`   POST /v1/audio/speech`);
-  console.log(`   POST /v1/images/generations`);
-  console.log(`   POST /v1/videos/generations`);
-  console.log(`   GET  /v1/videos/task/:id\n`);
+  console.log(`   Base URL    : ${ALIBABA_BASE_URL}`);
+  console.log(`   Region      : US (Virginia)`);
+  console.log(`   API key     : ${ALIBABA_API_KEY ? "✓ configured" : "✗ MISSING"}`);
+  console.log(`\n   Models loaded: ${MODELS.length}`);
+  console.log(`   Categories: ${[...new Set(MODELS.map(m => m.category))].join(', ')}`);
 });
 
 process.on("uncaughtException",    (err) => console.error("Uncaught Exception:", err));
