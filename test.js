@@ -1,25 +1,19 @@
 // test.js
-// Model tester for Alibaba Cloud Model Studio
-// Tests all models across US and Singapore regions
+// Model tester for Alibaba Cloud Model Studio - Singapore Region Only
+// Tests all models in the Singapore region
 
 import fetch from 'node-fetch';
 import fs from 'fs';
 
 // ── Configuration ──────────────────────────────────────────────────────────
-// Your API keys - replace with actual keys or use environment variables
-const API_KEYS = {
-  us: process.env.ALIBABA_API_KEY_US || 'sk-us-xxxxxxxxxxxxxxxx',
-  singapore: process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyyyyyy',
-};
+// Your API key for Singapore
+const API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyyyyyy';
 
 // Workspace ID for Singapore
 const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
 
-// Region base URLs (these already include /compatible-mode/v1 for chat/embedding)
-const BASE_URLS = {
-  us: 'https://dashscope-us.aliyuncs.com',
-  singapore: `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`,
-};
+// Singapore base URL (includes /compatible-mode/v1 for chat/embedding)
+const BASE_URL = `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`;
 
 // ── All Models from Your List ──────────────────────────────────────────────
 const ALL_MODELS = {
@@ -251,10 +245,8 @@ const ALL_MODELS = {
 // ── Test Functions ──────────────────────────────────────────────────────────
 
 // Test Chat/LLM models using /compatible-mode/v1/chat/completions
-async function testChatModel(region, modelId, apiKey) {
-  const baseUrl = BASE_URLS[region];
-  // Base URL already includes /compatible-mode/v1
-  const url = `${baseUrl}/compatible-mode/v1/chat/completions`;
+async function testChatModel(modelId, apiKey) {
+  const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
   
   const payload = {
     model: modelId,
@@ -295,9 +287,8 @@ async function testChatModel(region, modelId, apiKey) {
 }
 
 // Test Embedding models using /compatible-mode/v1/embeddings
-async function testEmbeddingModel(region, modelId, apiKey) {
-  const baseUrl = BASE_URLS[region];
-  const url = `${baseUrl}/compatible-mode/v1/embeddings`;
+async function testEmbeddingModel(modelId, apiKey) {
+  const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
   
   const payload = {
     model: modelId,
@@ -335,9 +326,8 @@ async function testEmbeddingModel(region, modelId, apiKey) {
 }
 
 // Test Vision models using /api/v1/services/aigc/text2image/image-synthesis
-async function testVisionModel(region, modelId, apiKey) {
-  const baseUrl = BASE_URLS[region];
-  const url = `${baseUrl}/api/v1/services/aigc/text2image/image-synthesis`;
+async function testVisionModel(modelId, apiKey) {
+  const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
   
   const payload = {
     model: modelId,
@@ -382,12 +372,10 @@ async function testVisionModel(region, modelId, apiKey) {
 }
 
 // Test Audio ASR models using /api/v1/services/audio/asr/transcription
-async function testAudioASR(region, modelId, apiKey) {
-  const baseUrl = BASE_URLS[region];
-  const url = `${baseUrl}/api/v1/services/audio/asr/transcription`;
+async function testAudioASR(modelId, apiKey) {
+  const url = `${BASE_URL}/api/v1/services/audio/asr/transcription`;
   
   // Create a small silent audio file (1 second of silence in base64)
-  // This is a minimal valid WAV file header (44 bytes) with 1 second of silence at 8kHz
   const silenceWav = Buffer.from([
     0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
     0x66, 0x6D, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
@@ -430,9 +418,8 @@ async function testAudioASR(region, modelId, apiKey) {
 }
 
 // Test Audio TTS models using /api/v1/services/audio/tts/call
-async function testAudioTTS(region, modelId, apiKey) {
-  const baseUrl = BASE_URLS[region];
-  const url = `${baseUrl}/api/v1/services/audio/tts/call`;
+async function testAudioTTS(modelId, apiKey) {
+  const url = `${BASE_URL}/api/v1/services/audio/tts/call`;
   
   const payload = {
     model: modelId,
@@ -478,33 +465,29 @@ async function testAudioTTS(region, modelId, apiKey) {
 // ── Main Test Runner ──────────────────────────────────────────────────────
 
 async function runTests() {
-  console.log('\n🚀 Starting Model Tests Across Regions\n');
+  console.log('\n🚀 Starting Model Tests - Singapore Region\n');
+  console.log('=' .repeat(80));
+  console.log(`📍 Workspace: ${WORKSPACE_ID}`);
+  console.log(`🔗 Base URL: ${BASE_URL}`);
   console.log('=' .repeat(80));
   
   const results = {
-    us: { 
-      working: [], 
-      failed: [], 
-      total: 0, 
-      tested: 0,
-      llm: { working: [], failed: [] },
-      vision: { working: [], failed: [] },
-      multimodal: { working: [], failed: [] },
-      audio: { working: [], failed: [] },
-      embedding: { working: [], failed: [] },
-    },
-    singapore: { 
-      working: [], 
-      failed: [], 
-      total: 0, 
-      tested: 0,
-      llm: { working: [], failed: [] },
-      vision: { working: [], failed: [] },
-      multimodal: { working: [], failed: [] },
-      audio: { working: [], failed: [] },
-      embedding: { working: [], failed: [] },
-    },
+    working: [],
+    failed: [],
+    total: 0,
+    tested: 0,
+    llm: { working: [], failed: [] },
+    vision: { working: [], failed: [] },
+    multimodal: { working: [], failed: [] },
+    audio: { working: [], failed: [] },
+    embedding: { working: [], failed: [] },
   };
+  
+  const apiKey = API_KEY;
+  if (!apiKey || apiKey.includes('yyyyyy')) {
+    console.log('❌ API key not configured. Please set ALIBABA_API_KEY_SINGAPORE or update the script.');
+    return;
+  }
   
   const allModels = [
     ...ALL_MODELS.llm.map(m => ({ id: m, category: 'llm' })),
@@ -514,155 +497,116 @@ async function runTests() {
     ...ALL_MODELS.embedding.map(m => ({ id: m, category: 'embedding' })),
   ];
   
-  // Test each region
-  for (const region of ['us', 'singapore']) {
-    console.log(`\n📡 Testing Region: ${region.toUpperCase()}`);
-    console.log('-'.repeat(80));
+  results.total = allModels.length;
+  let testCount = 0;
+  
+  for (const model of allModels) {
+    testCount++;
+    const modelId = model.id;
+    const category = model.category;
+    const categoryResults = results[category];
     
-    const apiKey = API_KEYS[region];
-    if (!apiKey || apiKey.includes('xxxxxxxx') || apiKey.includes('yyyyyy')) {
-      console.log(`⚠️  API key for ${region} not configured. Skipping...`);
-      continue;
+    process.stdout.write(`  [${testCount}/${allModels.length}] Testing: ${modelId}... `);
+    
+    let testResult;
+    
+    // Choose test function based on category
+    if (category === 'embedding') {
+      testResult = await testEmbeddingModel(modelId, apiKey);
+    } else if (category === 'vision') {
+      testResult = await testVisionModel(modelId, apiKey);
+    } else if (category === 'audio') {
+      // Try ASR first, fallback to TTS
+      testResult = await testAudioASR(modelId, apiKey);
+      if (!testResult.success && testResult.status === 404) {
+        testResult = await testAudioTTS(modelId, apiKey);
+      }
+    } else {
+      // LLM and Multimodal use chat endpoint
+      testResult = await testChatModel(modelId, apiKey);
     }
     
-    const regionResults = results[region];
-    regionResults.total = allModels.length;
+    results.tested++;
     
-    let testCount = 0;
-    for (const model of allModels) {
-      testCount++;
-      const modelId = model.id;
-      const category = model.category;
-      const categoryResults = regionResults[category];
-      
-      process.stdout.write(`  [${testCount}/${allModels.length}] Testing: ${modelId}... `);
-      
-      let testResult;
-      
-      // Choose test function based on category
-      if (category === 'embedding') {
-        testResult = await testEmbeddingModel(region, modelId, apiKey);
-      } else if (category === 'vision') {
-        testResult = await testVisionModel(region, modelId, apiKey);
-      } else if (category === 'audio') {
-        // Try ASR first, fallback to TTS
-        testResult = await testAudioASR(region, modelId, apiKey);
-        if (!testResult.success && testResult.status === 404) {
-          testResult = await testAudioTTS(region, modelId, apiKey);
-        }
-      } else {
-        // LLM and Multimodal use chat endpoint
-        testResult = await testChatModel(region, modelId, apiKey);
-      }
-      
-      regionResults.tested++;
-      
-      if (testResult.success) {
-        console.log(`✅ WORKING - ${testResult.message}`);
-        regionResults.working.push({ id: modelId, category, message: testResult.message });
-        categoryResults.working.push({ id: modelId, message: testResult.message });
-      } else {
-        console.log(`❌ FAILED - ${testResult.error} (Status: ${testResult.status})`);
-        regionResults.failed.push({ id: modelId, category, error: testResult.error, status: testResult.status });
-        categoryResults.failed.push({ id: modelId, error: testResult.error, status: testResult.status });
-      }
+    if (testResult.success) {
+      console.log(`✅ WORKING - ${testResult.message}`);
+      results.working.push({ id: modelId, category, message: testResult.message });
+      categoryResults.working.push({ id: modelId, message: testResult.message });
+    } else {
+      console.log(`❌ FAILED - ${testResult.error} (Status: ${testResult.status})`);
+      results.failed.push({ id: modelId, category, error: testResult.error, status: testResult.status });
+      categoryResults.failed.push({ id: modelId, error: testResult.error, status: testResult.status });
     }
-    
-    console.log(`\n📊 ${region.toUpperCase()} Summary:`);
-    console.log(`   Total Models: ${regionResults.total}`);
-    console.log(`   Tested: ${regionResults.tested}`);
-    console.log(`   ✅ Working: ${regionResults.working.length}`);
-    console.log(`   ❌ Failed: ${regionResults.failed.length}`);
-    console.log(`   Success Rate: ${((regionResults.working.length / regionResults.tested) * 100).toFixed(1)}%`);
   }
+  
+  // ── Summary ──────────────────────────────────────────────────────────────
+  
+  console.log('\n' + '='.repeat(80));
+  console.log(`📊 SINGAPORE REGION SUMMARY`);
+  console.log('='.repeat(80));
+  console.log(`   Total Models: ${results.total}`);
+  console.log(`   Tested: ${results.tested}`);
+  console.log(`   ✅ Working: ${results.working.length}`);
+  console.log(`   ❌ Failed: ${results.failed.length}`);
+  console.log(`   Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%`);
   
   // ── Generate Report ──────────────────────────────────────────────────────
   
   let report = '';
   report += '='.repeat(80) + '\n';
-  report += 'ALIBABA CLOUD MODEL STUDIO - MODEL TEST REPORT\n';
+  report += 'ALIBABA CLOUD MODEL STUDIO - SINGAPORE REGION TEST REPORT\n';
   report += `Generated: ${new Date().toISOString()}\n`;
+  report += `Workspace: ${WORKSPACE_ID}\n`;
+  report += `Base URL: ${BASE_URL}\n`;
   report += '='.repeat(80) + '\n\n';
   
-  // Overall Summary
-  report += '📊 OVERALL SUMMARY\n';
+  // Summary
+  report += '📊 SUMMARY\n';
+  report += '-'.repeat(40) + '\n';
+  report += `  Total Models: ${results.total}\n`;
+  report += `  Tested: ${results.tested}\n`;
+  report += `  ✅ Working: ${results.working.length}\n`;
+  report += `  ❌ Failed: ${results.failed.length}\n`;
+  report += `  Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%\n`;
+  
+  // Working Models
+  report += '\n\n✅ WORKING MODELS\n';
   report += '-'.repeat(40) + '\n';
   
-  for (const region of ['us', 'singapore']) {
-    const r = results[region];
-    report += `\n${region.toUpperCase()} Region:\n`;
-    report += `  Total Models: ${r.total}\n`;
-    report += `  Tested: ${r.tested}\n`;
-    report += `  ✅ Working: ${r.working.length}\n`;
-    report += `  ❌ Failed: ${r.failed.length}\n`;
-    report += `  Success Rate: ${((r.working.length / r.tested) * 100).toFixed(1)}%\n`;
-  }
-  
-  // Working Models by Region
-  report += '\n\n✅ WORKING MODELS BY REGION\n';
-  report += '-'.repeat(40) + '\n';
-  
-  for (const region of ['us', 'singapore']) {
-    const r = results[region];
-    report += `\n${region.toUpperCase()} - Working Models (${r.working.length}):\n`;
-    if (r.working.length === 0) {
-      report += '  (none)\n';
-    } else {
-      // Group by category
-      const categories = {};
-      for (const m of r.working) {
-        if (!categories[m.category]) categories[m.category] = [];
-        categories[m.category].push(m.id);
-      }
-      for (const [cat, models] of Object.entries(categories)) {
-        report += `  ${cat.toUpperCase()}: ${models.join(', ')}\n`;
+  if (results.working.length === 0) {
+    report += '  (none)\n';
+  } else {
+    // Group by category
+    const categories = {};
+    for (const m of results.working) {
+      if (!categories[m.category]) categories[m.category] = [];
+      categories[m.category].push(m.id);
+    }
+    for (const [cat, models] of Object.entries(categories)) {
+      report += `\n  ${cat.toUpperCase()}: ${models.length} models\n`;
+      for (const model of models) {
+        report += `    ✅ ${model}\n`;
       }
     }
   }
   
-  // Failed Models by Region
-  report += '\n\n❌ FAILED MODELS BY REGION\n';
+  // Failed Models
+  report += '\n\n❌ FAILED MODELS\n';
   report += '-'.repeat(40) + '\n';
   
-  for (const region of ['us', 'singapore']) {
-    const r = results[region];
-    report += `\n${region.toUpperCase()} - Failed Models (${r.failed.length}):\n`;
-    if (r.failed.length === 0) {
-      report += '  (none)\n';
-    } else {
-      for (const m of r.failed) {
-        report += `  ❌ ${m.id} (${m.category}) - ${m.error}\n`;
-      }
+  if (results.failed.length === 0) {
+    report += '  (none)\n';
+  } else {
+    // Group by category
+    const categories = {};
+    for (const m of results.failed) {
+      if (!categories[m.category]) categories[m.category] = [];
+      categories[m.category].push(m);
     }
-  }
-  
-  // Detailed Results by Category
-  report += '\n\n📋 DETAILED RESULTS BY CATEGORY\n';
-  report += '-'.repeat(40) + '\n';
-  
-  const categories = ['llm', 'vision', 'multimodal', 'audio', 'embedding'];
-  const categoryLabels = {
-    llm: 'LLM Models',
-    vision: 'Vision Models',
-    multimodal: 'Multi-modal Models',
-    audio: 'Audio Models',
-    embedding: 'Embedding Models',
-  };
-  
-  for (const category of categories) {
-    report += `\n${categoryLabels[category]}:\n`;
-    report += '  ' + '-'.repeat(30) + '\n';
-    
-    for (const region of ['us', 'singapore']) {
-      const r = results[region];
-      const catResults = r[category];
-      report += `  ${region.toUpperCase()}: ${catResults.working.length} working, ${catResults.failed.length} failed\n`;
-      
-      if (catResults.working.length > 0) {
-        report += `    ✅ Working: ${catResults.working.map(m => m.id).join(', ')}\n`;
-      }
-      if (catResults.failed.length > 0) {
-        report += `    ❌ Failed: ${catResults.failed.map(m => m.id).join(', ')}\n`;
+    for (const [cat, models] of Object.entries(categories)) {
+      report += `\n  ${cat.toUpperCase()}: ${models.length} models\n`;
+      for (const m of models) {
+        report += `    ❌ ${m.id} - ${m.error}\n`;
       }
     }
   }
@@ -671,44 +615,15 @@ async function runTests() {
   report += '\n\n💡 RECOMMENDATIONS\n';
   report += '-'.repeat(40) + '\n';
   
-  for (const region of ['us', 'singapore']) {
-    const r = results[region];
-    if (r.working.length > 0) {
-      report += `\n${region.toUpperCase()}: Use these working models:\n`;
-      const topModels = r.working.slice(0, 5);
-      for (const m of topModels) {
-        report += `  ✅ ${m.id}\n`;
-      }
-      if (r.working.length > 5) {
-        report += `  ... and ${r.working.length - 5} more\n`;
-      }
+  if (results.working.length > 0) {
+    report += '\n  Use these working models:\n';
+    const topModels = results.working.slice(0, 10);
+    for (const m of topModels) {
+      report += `    ✅ ${m.id}\n`;
     }
-  }
-  
-  // Region Comparison
-  report += '\n\n🔄 REGION COMPARISON\n';
-  report += '-'.repeat(40) + '\n';
-  
-  const usWorking = new Set(results.us.working.map(m => m.id));
-  const sgWorking = new Set(results.singapore.working.map(m => m.id));
-  
-  const both = [...usWorking].filter(id => sgWorking.has(id));
-  const onlyUs = [...usWorking].filter(id => !sgWorking.has(id));
-  const onlySg = [...sgWorking].filter(id => !usWorking.has(id));
-  
-  report += `\n✅ Working in BOTH regions: ${both.length}\n`;
-  if (both.length > 0) {
-    report += `   ${both.join(', ')}\n`;
-  }
-  
-  report += `\n🇺🇸 Working ONLY in US: ${onlyUs.length}\n`;
-  if (onlyUs.length > 0) {
-    report += `   ${onlyUs.join(', ')}\n`;
-  }
-  
-  report += `\n🇸🇬 Working ONLY in Singapore: ${onlySg.length}\n`;
-  if (onlySg.length > 0) {
-    report += `   ${onlySg.join(', ')}\n`;
+    if (results.working.length > 10) {
+      report += `    ... and ${results.working.length - 10} more\n`;
+    }
   }
   
   report += '\n' + '='.repeat(80) + '\n';
@@ -716,8 +631,8 @@ async function runTests() {
   report += '='.repeat(80) + '\n';
   
   // Write to file
-  fs.writeFileSync('test-report.txt', report);
-  console.log('\n📄 Report saved to test-report.txt');
+  fs.writeFileSync('test-report-singapore.txt', report);
+  console.log('\n📄 Report saved to test-report-singapore.txt');
   
   // Also print to console
   console.log('\n' + report);
@@ -727,10 +642,10 @@ async function runTests() {
 
 // ── Run Tests ──────────────────────────────────────────────────────────────
 
-console.log('\n🔍 Alibaba Cloud Model Studio - Model Tester\n');
-console.log('⚠️  Make sure to set your API keys in the script before running!\n');
-console.log('   US API Key: ' + (API_KEYS.us.includes('xxxxxxxx') ? '❌ Not set' : '✅ Set'));
-console.log('   Singapore API Key: ' + (API_KEYS.singapore.includes('yyyyyy') ? '❌ Not set' : '✅ Set'));
+console.log('\n🔍 Alibaba Cloud Model Studio - Singapore Region Model Tester\n');
+console.log('⚠️  Make sure to set your API key before running!\n');
+console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
+console.log(`   Workspace: ${WORKSPACE_ID}`);
 console.log('\n');
 
 runTests().catch(console.error);
