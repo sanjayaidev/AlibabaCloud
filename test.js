@@ -15,7 +15,7 @@ const API_KEYS = {
 // Workspace ID for Singapore
 const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
 
-// Region base URLs
+// Region base URLs (these already include /compatible-mode/v1 for chat/embedding)
 const BASE_URLS = {
   us: 'https://dashscope-us.aliyuncs.com',
   singapore: `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`,
@@ -250,8 +250,10 @@ const ALL_MODELS = {
 
 // ── Test Functions ──────────────────────────────────────────────────────────
 
+// Test Chat/LLM models using /compatible-mode/v1/chat/completions
 async function testChatModel(region, modelId, apiKey) {
   const baseUrl = BASE_URLS[region];
+  // Base URL already includes /compatible-mode/v1
   const url = `${baseUrl}/compatible-mode/v1/chat/completions`;
   
   const payload = {
@@ -292,6 +294,7 @@ async function testChatModel(region, modelId, apiKey) {
   }
 }
 
+// Test Embedding models using /compatible-mode/v1/embeddings
 async function testEmbeddingModel(region, modelId, apiKey) {
   const baseUrl = BASE_URLS[region];
   const url = `${baseUrl}/compatible-mode/v1/embeddings`;
@@ -320,6 +323,147 @@ async function testEmbeddingModel(region, modelId, apiKey) {
         status: response.status 
       };
     } else {
+      return { 
+        success: false, 
+        error: data.error?.message || data.message || 'Unknown error',
+        status: response.status 
+      };
+    }
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// Test Vision models using /api/v1/services/aigc/text2image/image-synthesis
+async function testVisionModel(region, modelId, apiKey) {
+  const baseUrl = BASE_URLS[region];
+  const url = `${baseUrl}/api/v1/services/aigc/text2image/image-synthesis`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      prompt: 'A simple red apple on a white table'
+    },
+    parameters: {
+      size: '512*512',
+      n: 1
+    }
+  };
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      },
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.output && data.output.task_id) {
+      return { 
+        success: true, 
+        message: `Task created: ${data.output.task_id}`,
+        status: response.status 
+      };
+    } else {
+      return { 
+        success: false, 
+        error: data.error?.message || data.message || 'Unknown error',
+        status: response.status 
+      };
+    }
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// Test Audio ASR models using /api/v1/services/audio/asr/transcription
+async function testAudioASR(region, modelId, apiKey) {
+  const baseUrl = BASE_URLS[region];
+  const url = `${baseUrl}/api/v1/services/audio/asr/transcription`;
+  
+  // Create a small silent audio file (1 second of silence in base64)
+  // This is a minimal valid WAV file header (44 bytes) with 1 second of silence at 8kHz
+  const silenceWav = Buffer.from([
+    0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
+    0x66, 0x6D, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+    0x40, 0x1F, 0x00, 0x00, 0x40, 0x1F, 0x00, 0x00, 0x01, 0x00, 0x08, 0x00,
+    0x64, 0x61, 0x74, 0x61, 0x00, 0x00, 0x00, 0x00
+  ]);
+  
+  try {
+    const formData = new FormData();
+    formData.append('model', modelId);
+    formData.append('file', new Blob([silenceWav]), 'silence.wav');
+    formData.append('language', 'auto');
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: formData,
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok) {
+      return { 
+        success: true, 
+        message: 'ASR request accepted',
+        status: response.status 
+      };
+    } else {
+      return { 
+        success: false, 
+        error: data.error?.message || data.message || 'Unknown error',
+        status: response.status 
+      };
+    }
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// Test Audio TTS models using /api/v1/services/audio/tts/call
+async function testAudioTTS(region, modelId, apiKey) {
+  const baseUrl = BASE_URLS[region];
+  const url = `${baseUrl}/api/v1/services/audio/tts/call`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      text: 'Hello, this is a test.'
+    },
+    parameters: {
+      voice: 'longhua',
+      speed: 1.0,
+      format: 'mp3'
+    }
+  };
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    
+    if (response.ok) {
+      return { 
+        success: true, 
+        message: 'TTS request accepted',
+        status: response.status 
+      };
+    } else {
+      const data = await response.json();
       return { 
         success: false, 
         error: data.error?.message || data.message || 'Unknown error',
@@ -376,7 +520,7 @@ async function runTests() {
     console.log('-'.repeat(80));
     
     const apiKey = API_KEYS[region];
-    if (!apiKey || apiKey.includes('xxxxxxxx')) {
+    if (!apiKey || apiKey.includes('xxxxxxxx') || apiKey.includes('yyyyyy')) {
       console.log(`⚠️  API key for ${region} not configured. Skipping...`);
       continue;
     }
@@ -384,30 +528,41 @@ async function runTests() {
     const regionResults = results[region];
     regionResults.total = allModels.length;
     
+    let testCount = 0;
     for (const model of allModels) {
+      testCount++;
       const modelId = model.id;
       const category = model.category;
       const categoryResults = regionResults[category];
       
-      console.log(`  Testing: ${modelId}...`);
+      process.stdout.write(`  [${testCount}/${allModels.length}] Testing: ${modelId}... `);
       
       let testResult;
       
       // Choose test function based on category
       if (category === 'embedding') {
         testResult = await testEmbeddingModel(region, modelId, apiKey);
+      } else if (category === 'vision') {
+        testResult = await testVisionModel(region, modelId, apiKey);
+      } else if (category === 'audio') {
+        // Try ASR first, fallback to TTS
+        testResult = await testAudioASR(region, modelId, apiKey);
+        if (!testResult.success && testResult.status === 404) {
+          testResult = await testAudioTTS(region, modelId, apiKey);
+        }
       } else {
+        // LLM and Multimodal use chat endpoint
         testResult = await testChatModel(region, modelId, apiKey);
       }
       
       regionResults.tested++;
       
       if (testResult.success) {
-        console.log(`    ✅ WORKING - ${testResult.message}`);
+        console.log(`✅ WORKING - ${testResult.message}`);
         regionResults.working.push({ id: modelId, category, message: testResult.message });
         categoryResults.working.push({ id: modelId, message: testResult.message });
       } else {
-        console.log(`    ❌ FAILED - ${testResult.error} (Status: ${testResult.status})`);
+        console.log(`❌ FAILED - ${testResult.error} (Status: ${testResult.status})`);
         regionResults.failed.push({ id: modelId, category, error: testResult.error, status: testResult.status });
         categoryResults.failed.push({ id: modelId, error: testResult.error, status: testResult.status });
       }
@@ -530,6 +685,32 @@ async function runTests() {
     }
   }
   
+  // Region Comparison
+  report += '\n\n🔄 REGION COMPARISON\n';
+  report += '-'.repeat(40) + '\n';
+  
+  const usWorking = new Set(results.us.working.map(m => m.id));
+  const sgWorking = new Set(results.singapore.working.map(m => m.id));
+  
+  const both = [...usWorking].filter(id => sgWorking.has(id));
+  const onlyUs = [...usWorking].filter(id => !sgWorking.has(id));
+  const onlySg = [...sgWorking].filter(id => !usWorking.has(id));
+  
+  report += `\n✅ Working in BOTH regions: ${both.length}\n`;
+  if (both.length > 0) {
+    report += `   ${both.join(', ')}\n`;
+  }
+  
+  report += `\n🇺🇸 Working ONLY in US: ${onlyUs.length}\n`;
+  if (onlyUs.length > 0) {
+    report += `   ${onlyUs.join(', ')}\n`;
+  }
+  
+  report += `\n🇸🇬 Working ONLY in Singapore: ${onlySg.length}\n`;
+  if (onlySg.length > 0) {
+    report += `   ${onlySg.join(', ')}\n`;
+  }
+  
   report += '\n' + '='.repeat(80) + '\n';
   report += 'END OF REPORT\n';
   report += '='.repeat(80) + '\n';
@@ -548,5 +729,8 @@ async function runTests() {
 
 console.log('\n🔍 Alibaba Cloud Model Studio - Model Tester\n');
 console.log('⚠️  Make sure to set your API keys in the script before running!\n');
+console.log('   US API Key: ' + (API_KEYS.us.includes('xxxxxxxx') ? '❌ Not set' : '✅ Set'));
+console.log('   Singapore API Key: ' + (API_KEYS.singapore.includes('yyyyyy') ? '❌ Not set' : '✅ Set'));
+console.log('\n');
 
 runTests().catch(console.error);
