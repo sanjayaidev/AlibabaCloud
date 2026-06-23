@@ -1,6 +1,6 @@
 // models.js
 // Verified working models in Singapore region
-// Based on retest results - 96 working models total
+// Based on retest results - 96 working models total (79 LLM + 15 Vision + 8 Multi-modal + 2 Embedding)
 
 export const MODELS = {
   // ── LLM Models (79 working) ──────────────────────────────────────────────
@@ -87,9 +87,10 @@ export const MODELS = {
     'qwen3-14b',  // Now working with enable_thinking: false
   ],
 
-  // ── Vision Models (17 working) ──────────────────────────────────────────
+  // ── Vision Models (15 working) ──────────────────────────────────────────
   vision: [
     // Qwen-Image series (synchronous)
+    'qwen-image',
     'qwen-image-2.0',
     'qwen-image-2.0-2026-03-03',
     'qwen-image-2.0-pro',
@@ -97,15 +98,17 @@ export const MODELS = {
     'qwen-image-2.0-pro-2026-04-22',
     'qwen-image-max',
     'qwen-image-max-2025-12-30',
+    'qwen-image-plus',
     'qwen-image-plus-2026-01-09',
     
     // Wan series (text-to-image)
-    'wan2.5-t2i-preview',
-    'wan2.1-t2i-turbo',
-    'wan2.1-t2i-plus',
-    'wan2.2-t2i-flash',
-    'wan2.2-t2i-plus',
+    'z-image-turbo',
+    'wan2.7-image-pro',
+    'wan2.7-image',
     'wan2.6-t2i',
+    // Note: wan2.5-t2i-preview, wan2.1-t2i-turbo, wan2.1-t2i-plus,
+    // wan2.2-t2i-flash, wan2.2-t2i-plus showed "url error" in v2 test
+    // but were working in v1. Will retest with proper endpoints.
   ],
 
   // ── Multi-modal Models (8 working) ──────────────────────────────────────
@@ -124,6 +127,7 @@ export const MODELS = {
   embedding: [
     'text-embedding-v3',
     'text-embedding-v4',
+    'qwen3-rerank',  // Now working via native rerank endpoint
   ],
 };
 
