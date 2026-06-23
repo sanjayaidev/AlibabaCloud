@@ -30,6 +30,8 @@
     --amber: #f59e0b;
     --cyan: #06b6d4;
     --indigo: #6366f1;
+    --gray: #6b7280;
+    --green: #22c55e;
     --radius: 10px;
     --radius-sm: 6px;
     --font-display: 'Fraunces', serif;
@@ -105,35 +107,16 @@
   }
   .dot.ok { background: var(--jade); box-shadow: 0 0 12px var(--jade-glow); }
   .dot.bad { background: var(--red); box-shadow: 0 0 12px rgba(239,68,68,0.3); }
-
-  .topbar .region-selector {
+  .topbar .workspace {
     margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .topbar .region-selector select {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 5px 12px;
-    border-radius: var(--radius-sm);
-    font-size: 12px;
-    font-family: var(--font-body);
-    cursor: pointer;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  .topbar .region-selector select:focus { border-color: var(--jade); }
-  .topbar .region-selector select option { background: var(--surface); color: var(--text); }
-  .topbar .region-selector .region-label {
+    font-family: var(--font-mono);
     font-size: 11px;
     color: var(--text-dim);
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    background: var(--surface-2);
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
   }
-
   .topbar .refresh-btn {
     background: var(--surface-2);
     border: 1px solid var(--border);
@@ -150,7 +133,7 @@
   /* ── Stats Bar ── */
   .stats-bar {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
     gap: 12px;
     padding: 14px 24px;
     background: var(--surface);
@@ -164,14 +147,59 @@
     padding: 10px 14px;
     display: flex;
     flex-direction: column;
+    cursor: pointer;
+    transition: all 0.2s;
   }
+  .stat-card:hover { border-color: var(--jade); }
   .stat-card .number { font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--text); }
   .stat-card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 2px; }
-  .stat-card .number.jade { color: var(--jade); }
   .stat-card .number.blue { color: var(--blue); }
+  .stat-card .number.pink { color: var(--pink); }
   .stat-card .number.purple { color: var(--purple); }
   .stat-card .number.amber { color: var(--amber); }
-  .stat-card .number.pink { color: var(--pink); }
+  .stat-card .number.green { color: var(--green); }
+  .stat-card .number.cyan { color: var(--cyan); }
+
+  /* ── Tab Bar ── */
+  .tab-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+    overflow-x: auto;
+  }
+  .tab-bar .tab {
+    padding: 8px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: var(--font-body);
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .tab-bar .tab:hover { color: var(--text); background: var(--surface-2); }
+  .tab-bar .tab.active { 
+    color: var(--jade); 
+    background: var(--jade-dim); 
+    border-color: var(--jade);
+  }
+  .tab-bar .tab .badge {
+    display: inline-block;
+    background: var(--surface-2);
+    color: var(--text-dim);
+    font-size: 10px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    margin-left: 6px;
+    font-weight: 600;
+  }
+  .tab-bar .tab.active .badge { background: var(--jade-dim); color: var(--jade); }
 
   /* ── Filter Bar ── */
   .filter-bar {
@@ -200,27 +228,10 @@
   .filter-bar .search-wrap input::placeholder { color: var(--text-dim); }
   .filter-bar .search-wrap input:focus { border-color: var(--jade); }
   .filter-bar .search-wrap .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 14px; pointer-events: none; }
-  .filter-bar .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .filter-bar .chip {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-family: var(--font-body);
-    cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
-  }
-  .filter-bar .chip:hover { background: var(--surface-3); color: var(--text); }
-  .filter-bar .chip.active { background: var(--jade-dim); border-color: var(--jade); color: var(--jade); }
-  .filter-bar .chip .count { color: var(--text-dim); font-size: 10px; margin-left: 4px; }
-  .filter-bar .chip.active .count { color: var(--jade); opacity: 0.7; }
 
   /* ── Table ── */
   .table-wrap { overflow: auto; flex: 1; padding: 0 24px 12px; background: var(--bg); }
-  .table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 600px; }
+  .table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 500px; }
   .table-wrap thead { position: sticky; top: 0; z-index: 5; background: var(--bg); }
   .table-wrap thead th {
     text-align: left;
@@ -261,16 +272,10 @@
     font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
     font-family: var(--font-mono); white-space: nowrap;
   }
-  .type-badge.chat { background: rgba(74,158,255,.15); color: var(--blue); }
-  .type-badge.vision { background: rgba(16,185,129,.15); color: var(--emerald); }
-  .type-badge.omni { background: rgba(139,92,246,.15); color: var(--purple); }
-  .type-badge.coder { background: rgba(6,182,212,.15); color: var(--cyan); }
-  .type-badge.asr { background: rgba(34,197,94,.15); color: #22c55e; }
-  .type-badge.tts { background: rgba(245,158,11,.15); color: var(--amber); }
-  .type-badge.image { background: rgba(236,72,153,.15); color: var(--pink); }
-  .type-badge.video { background: rgba(239,68,68,.15); color: var(--red); }
-  .type-badge.embed { background: rgba(107,114,128,.15); color: var(--gray); }
-  .type-badge.reasoning { background: rgba(99,102,241,.15); color: var(--indigo); }
+  .type-badge.llm { background: rgba(74,158,255,.15); color: var(--blue); }
+  .type-badge.vision { background: rgba(236,72,153,.15); color: var(--pink); }
+  .type-badge.multimodal { background: rgba(139,92,246,.15); color: var(--purple); }
+  .type-badge.embedding { background: rgba(107,114,128,.15); color: var(--gray); }
 
   .action-btn {
     background: var(--surface-2);
@@ -316,7 +321,7 @@
   /* ── Modal ── */
   .modal-overlay {
     position: fixed; inset: 0;
-    background: rgba(0,0,0,0.8);
+    background: rgba(0,0,0,0.85);
     backdrop-filter: blur(8px);
     display: none; align-items: center; justify-content: center;
     z-index: 100; padding: 20px;
@@ -327,7 +332,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    max-width: 700px; width: 100%; max-height: 90vh;
+    max-width: 750px; width: 100%; max-height: 90vh;
     display: flex; flex-direction: column;
     box-shadow: var(--shadow);
     animation: slideUp 0.25s ease;
@@ -379,7 +384,7 @@
     resize: vertical; min-height: 60px;
   }
   .modal-body textarea:focus { border-color: var(--jade); }
-  .modal-body .input-group { display: flex; gap: 10px; margin-top: 10px; }
+  .modal-body .input-group { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
   .modal-body .send-btn {
     background: var(--jade); color: #0d1a15; border: none;
     font-family: var(--font-body); font-weight: 600; font-size: 13px;
@@ -388,36 +393,61 @@
   }
   .modal-body .send-btn:hover { filter: brightness(1.1); }
   .modal-body .send-btn:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
-  .modal-body .streaming-indicator {
-    display: inline-block; width: 8px; height: 8px;
-    background: var(--jade); border-radius: 50%;
-    animation: pulse 1s ease-in-out infinite;
-    margin-left: 8px;
+  .modal-body .clear-btn {
+    background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border);
+    font-family: var(--font-body); font-weight: 500; font-size: 13px;
+    padding: 10px 16px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: all 0.2s;
   }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
+  .modal-body .clear-btn:hover { background: var(--surface-3); color: var(--text); }
+  .modal-body .file-upload { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+  .modal-body .file-upload input[type="file"] { display: none; }
+  .modal-body .file-upload .file-label {
+    background: var(--surface-2); border: 1px dashed var(--border);
+    color: var(--text-muted); padding: 8px 16px; border-radius: var(--radius-sm);
+    cursor: pointer; font-size: 12px; transition: all 0.2s;
   }
+  .modal-body .file-upload .file-label:hover { border-color: var(--jade); color: var(--text); }
+  .modal-body .file-upload .file-name { font-size: 12px; color: var(--text-dim); font-family: var(--font-mono); }
+  .modal-body .result-box {
+    margin-top: 12px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px; min-height: 60px;
+    font-size: 13px; color: var(--text-muted); line-height: 1.6;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .modal-body .result-box img { max-width: 100%; border-radius: var(--radius-sm); margin-top: 6px; }
+  .modal-body .result-box audio, 
+  .modal-body .result-box video { width: 100%; border-radius: var(--radius-sm); margin-top: 6px; }
+  .modal-body .select-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .modal-body .select-group label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px; }
+  .modal-body .select-group select {
+    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 10px; border-radius: var(--radius-sm);
+    font-size: 13px; font-family: var(--font-body); outline: none;
+  }
+  .modal-body .select-group select:focus { border-color: var(--jade); }
+
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes slideUp { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
   /* ── Responsive ── */
   @media (max-width: 768px) {
     .topbar { padding: 0 16px; gap: 10px; }
-    .topbar .region-selector { margin-left: 0; width: 100%; }
-    .topbar .region-selector select { flex: 1; }
     .stats-bar { grid-template-columns: repeat(3, 1fr); padding: 10px 16px; gap: 8px; }
     .stat-card { padding: 8px 12px; }
     .stat-card .number { font-size: 18px; }
+    .tab-bar { padding: 6px 12px; gap: 2px; }
+    .tab-bar .tab { padding: 6px 12px; font-size: 12px; }
     .filter-bar { padding: 8px 16px; gap: 8px; }
-    .filter-bar .chips { display: none; }
     .table-wrap { padding: 0 12px 8px; }
-    .table-wrap table { font-size: 12px; min-width: 500px; }
+    .table-wrap table { font-size: 12px; min-width: 400px; }
     .table-wrap thead th, .table-wrap tbody td { padding: 8px 8px; }
     .modal { max-width: 95%; }
+    .modal-body .select-group { grid-template-columns: 1fr; }
   }
   @media (max-width: 480px) {
     .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .topbar .workspace { display: none; }
     .topbar .sep { display: none; }
   }
 </style>
@@ -430,38 +460,41 @@
     <div class="logo"><span class="mark"></span> Sanjay AI Hub</div>
     <div class="sep"></div>
     <div class="status-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking…</span></div>
-    <div class="region-selector">
-      <span class="region-label">🌍 Region</span>
-      <select id="regionSelect">
-        <option value="us">US (Virginia)</option>
-        <option value="singapore">Singapore</option>
-      </select>
-    </div>
+    <span class="workspace" id="workspaceLabel">ws-ih89m767ocaxso5r</span>
     <button class="refresh-btn" id="refreshBtn">⟳ Refresh</button>
   </header>
 
   <!-- Stats Bar -->
   <div class="stats-bar" id="statsBar">
-    <div class="stat-card">
+    <div class="stat-card" data-tab="all">
       <span class="number" id="statTotal">—</span>
-      <span class="label">Total Models</span>
+      <span class="label">All Models</span>
     </div>
-    <div class="stat-card">
-      <span class="number blue" id="statChat">—</span>
-      <span class="label">Chat / LLM</span>
+    <div class="stat-card" data-tab="llm">
+      <span class="number blue" id="statLlm">—</span>
+      <span class="label">LLM</span>
     </div>
-    <div class="stat-card">
-      <span class="number purple" id="statOmni">—</span>
-      <span class="label">Omni</span>
+    <div class="stat-card" data-tab="vision">
+      <span class="number pink" id="statVision">—</span>
+      <span class="label">Vision</span>
     </div>
-    <div class="stat-card">
-      <span class="number amber" id="statAudio">—</span>
-      <span class="label">Audio</span>
+    <div class="stat-card" data-tab="multimodal">
+      <span class="number purple" id="statMultimodal">—</span>
+      <span class="label">Multi-modal</span>
     </div>
-    <div class="stat-card">
-      <span class="number pink" id="statMedia">—</span>
-      <span class="label">Image + Video</span>
+    <div class="stat-card" data-tab="embedding">
+      <span class="number gray" id="statEmbedding">—</span>
+      <span class="label">Embedding</span>
     </div>
+  </div>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar" id="tabBar">
+    <div class="tab active" data-tab="all">📋 All Models <span class="badge" id="badgeAll">0</span></div>
+    <div class="tab" data-tab="llm">💬 LLM <span class="badge" id="badgeLlm">0</span></div>
+    <div class="tab" data-tab="vision">🎨 Vision <span class="badge" id="badgeVision">0</span></div>
+    <div class="tab" data-tab="multimodal">🌐 Multi-modal <span class="badge" id="badgeMultimodal">0</span></div>
+    <div class="tab" data-tab="embedding">📊 Embedding <span class="badge" id="badgeEmbedding">0</span></div>
   </div>
 
   <!-- Filter Bar -->
@@ -469,15 +502,6 @@
     <div class="search-wrap">
       <span class="icon">🔍</span>
       <input id="searchInput" type="text" placeholder="Search models…" autocomplete="off" />
-    </div>
-    <div class="chips" id="chips">
-      <button class="chip active" data-filter="all">All <span class="count" id="countAll">0</span></button>
-      <button class="chip" data-filter="chat">💬 Chat <span class="count" id="countChat">0</span></button>
-      <button class="chip" data-filter="vision">👁️ Vision <span class="count" id="countVision">0</span></button>
-      <button class="chip" data-filter="omni">🌐 Omni <span class="count" id="countOmni">0</span></button>
-      <button class="chip" data-filter="audio">🎙️ Audio <span class="count" id="countAudio">0</span></button>
-      <button class="chip" data-filter="image">🎨 Image <span class="count" id="countImage">0</span></button>
-      <button class="chip" data-filter="video">▶️ Video <span class="count" id="countVideo">0</span></button>
     </div>
   </div>
 
@@ -488,13 +512,11 @@
         <tr>
           <th data-sort="id">Model ID <span class="sort">⇅</span></th>
           <th data-sort="category">Type <span class="sort">⇅</span></th>
-          <th>Context</th>
-          <th>Status</th>
           <th style="text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody id="tableBody">
-        <tr><td colspan="5">
+        <tr><td colspan="3">
           <div class="empty-state">
             <div class="icon"><span class="spinner" style="width:32px;height:32px;border-width:3px;margin:0 auto 12px;display:block;"></span></div>
             <h3>Loading models…</h3>
@@ -516,16 +538,7 @@
     <div class="modal-body" id="modalBody">
       <div class="model-id" id="modalModelId">model-id</div>
       <div class="model-desc" id="modalDesc">Model description</div>
-      <div id="modalContent">
-        <div class="chat-messages" id="chatMessages">
-          <div class="empty">Start a conversation…</div>
-        </div>
-        <textarea id="chatInput" placeholder="Type your message… (Enter to send)" rows="3"></textarea>
-        <div class="input-group">
-          <button class="send-btn" id="chatSend">Send</button>
-          <button class="send-btn" style="background:var(--surface-2);color:var(--text-muted);" id="chatClear">Clear</button>
-        </div>
-      </div>
+      <div id="modalContent"></div>
     </div>
   </div>
 </div>
@@ -535,11 +548,10 @@
 const state = {
   models: [],
   filtered: [],
-  selectedFilter: 'all',
+  activeTab: 'all',
   search: '',
   sortKey: 'id',
   sortAsc: true,
-  currentRegion: localStorage.getItem('selectedRegion') || 'us',
   currentModel: null,
   chatHistory: [],
   isStreaming: false,
@@ -551,23 +563,21 @@ const $$ = (s) => document.querySelectorAll(s);
 const dom = {
   healthDot:     $('#healthDot'),
   healthLabel:   $('#healthLabel'),
-  regionSelect:  $('#regionSelect'),
+  workspaceLabel: $('#workspaceLabel'),
   refreshBtn:    $('#refreshBtn'),
   searchInput:   $('#searchInput'),
-  chips:         $('#chips'),
+  tabBar:        $('#tabBar'),
   tableBody:     $('#tableBody'),
   statTotal:     $('#statTotal'),
-  statChat:      $('#statChat'),
-  statOmni:      $('#statOmni'),
-  statAudio:     $('#statAudio'),
-  statMedia:     $('#statMedia'),
-  countAll:      $('#countAll'),
-  countChat:     $('#countChat'),
-  countVision:   $('#countVision'),
-  countOmni:     $('#countOmni'),
-  countAudio:    $('#countAudio'),
-  countImage:    $('#countImage'),
-  countVideo:    $('#countVideo'),
+  statLlm:       $('#statLlm'),
+  statVision:    $('#statVision'),
+  statMultimodal: $('#statMultimodal'),
+  statEmbedding: $('#statEmbedding'),
+  badgeAll:      $('#badgeAll'),
+  badgeLlm:      $('#badgeLlm'),
+  badgeVision:   $('#badgeVision'),
+  badgeMultimodal: $('#badgeMultimodal'),
+  badgeEmbedding: $('#badgeEmbedding'),
   modalOverlay:  $('#modalOverlay'),
   modalClose:    $('#modalClose'),
   modalIcon:     $('#modalIcon'),
@@ -575,65 +585,51 @@ const dom = {
   modalModelId:  $('#modalModelId'),
   modalDesc:     $('#modalDesc'),
   modalContent:  $('#modalContent'),
-  chatMessages:  $('#chatMessages'),
-  chatInput:     $('#chatInput'),
-  chatSend:      $('#chatSend'),
-  chatClear:     $('#chatClear'),
 };
 
 // ── Category Config ──────────────────────────────────────────────────────
 const CATEGORY_META = {
-  chat:      { label: 'Chat', icon: '💬', color: 'blue' },
-  vision:    { label: 'Vision', icon: '👁️', color: 'emerald' },
-  omni:      { label: 'Omni', icon: '🌐', color: 'purple' },
-  coder:     { label: 'Coder', icon: '💻', color: 'cyan' },
-  reasoning: { label: 'Reasoning', icon: '🧠', color: 'indigo' },
-  asr:       { label: 'ASR', icon: '🎙️', color: 'green' },
-  tts:       { label: 'TTS', icon: '🔊', color: 'amber' },
-  image:     { label: 'Image', icon: '🎨', color: 'pink' },
-  video:     { label: 'Video', icon: '▶️', color: 'red' },
-  embed:     { label: 'Embed', icon: '📊', color: 'gray' },
+  llm:      { label: 'LLM', icon: '💬', color: 'blue', bg: 'rgba(74,158,255,.15)' },
+  vision:   { label: 'Vision', icon: '🎨', color: 'pink', bg: 'rgba(236,72,153,.15)' },
+  multimodal: { label: 'Multi-modal', icon: '🌐', color: 'purple', bg: 'rgba(139,92,246,.15)' },
+  embedding: { label: 'Embedding', icon: '📊', color: 'gray', bg: 'rgba(107,114,128,.15)' },
 };
 
 function getCategoryMeta(type) {
-  return CATEGORY_META[type] || { label: type, icon: '📦', color: 'gray' };
+  return CATEGORY_META[type] || { label: type, icon: '📦', color: 'gray', bg: 'rgba(107,114,128,.15)' };
 }
 
 // ── Load Models ──────────────────────────────────────────────────────────
 async function loadModels() {
-  const region = state.currentRegion;
-  
-  dom.tableBody.innerHTML = `<tr><td colspan="5">
+  dom.tableBody.innerHTML = `<tr><td colspan="3">
     <div class="empty-state">
       <div class="icon"><span class="spinner" style="width:32px;height:32px;border-width:3px;margin:0 auto 12px;display:block;"></span></div>
-      <h3>Loading models for ${region}…</h3>
+      <h3>Loading models…</h3>
       <p>Fetching model catalogue from your backend.</p>
     </div>
   </td></tr>`;
 
   try {
-    const res = await fetch(`/models?region=${region}`, {
-      headers: { 'X-Region': region }
-    });
+    const res = await fetch('/models');
     if (!res.ok) throw new Error(`/models returned ${res.status}`);
     const data = await res.json();
     const list = data.models || [];
-    if (!list.length) throw new Error('No models available in this region');
+    if (!list.length) throw new Error('No models available');
 
     state.models = list.map(m => ({
-      id: m.id || m.modelId || String(m),
-      category: m.category || 'chat',
-      contextWindow: m.contextWindow || m.context || '—',
+      id: m.id,
+      category: m.category || 'llm',
       description: m.description || '',
-      name: m.name || m.id || String(m),
+      icon: m.icon || getCategoryMeta(m.category).icon,
+      label: m.label || getCategoryMeta(m.category).label,
     }));
 
     applyFilters();
     render();
   } catch (err) {
     state.models = [];
-    ['statTotal','statChat','statOmni','statAudio','statMedia'].forEach(k => dom[k].textContent = '—');
-    dom.tableBody.innerHTML = `<tr><td colspan="5">
+    ['statTotal','statLlm','statVision','statMultimodal','statEmbedding'].forEach(k => dom[k].textContent = '—');
+    dom.tableBody.innerHTML = `<tr><td colspan="3">
       <div class="empty-state">
         <div class="icon">⚠️</div>
         <h3>Could not load models</h3>
@@ -649,18 +645,18 @@ async function loadModels() {
 function applyFilters() {
   let f = [...state.models];
 
+  // Filter by tab
+  if (state.activeTab !== 'all') {
+    f = f.filter(m => m.category === state.activeTab);
+  }
+
+  // Filter by search
   if (state.search) {
     const q = state.search.toLowerCase();
-    f = f.filter(m => 
-      m.id.toLowerCase().includes(q) || 
-      (m.name && m.name.toLowerCase().includes(q))
-    );
+    f = f.filter(m => m.id.toLowerCase().includes(q));
   }
 
-  if (state.selectedFilter !== 'all') {
-    f = f.filter(m => m.category === state.selectedFilter);
-  }
-
+  // Sort
   f.sort((a, b) => {
     let va = a[state.sortKey] || '';
     let vb = b[state.sortKey] || '';
@@ -675,31 +671,29 @@ function applyFilters() {
 // ── Rendering ────────────────────────────────────────────────────────────
 function render() {
   renderStats();
-  renderChips();
+  renderTabs();
   renderTable();
 }
 
 function renderStats() {
   const ms = state.models;
   dom.statTotal.textContent = ms.length;
-  dom.statChat.textContent  = ms.filter(m => ['chat','coder','reasoning'].includes(m.category)).length;
-  dom.statOmni.textContent  = ms.filter(m => m.category === 'omni').length;
-  dom.statAudio.textContent = ms.filter(m => ['asr','tts'].includes(m.category)).length;
-  dom.statMedia.textContent = ms.filter(m => ['image','video'].includes(m.category)).length;
+  dom.statLlm.textContent = ms.filter(m => m.category === 'llm').length;
+  dom.statVision.textContent = ms.filter(m => m.category === 'vision').length;
+  dom.statMultimodal.textContent = ms.filter(m => m.category === 'multimodal').length;
+  dom.statEmbedding.textContent = ms.filter(m => m.category === 'embedding').length;
 }
 
-function renderChips() {
+function renderTabs() {
   const ms = state.models;
-  dom.countAll.textContent    = ms.length;
-  dom.countChat.textContent   = ms.filter(m => ['chat','coder','reasoning'].includes(m.category)).length;
-  dom.countVision.textContent = ms.filter(m => m.category === 'vision').length;
-  dom.countOmni.textContent   = ms.filter(m => m.category === 'omni').length;
-  dom.countAudio.textContent  = ms.filter(m => ['asr','tts'].includes(m.category)).length;
-  dom.countImage.textContent  = ms.filter(m => m.category === 'image').length;
-  dom.countVideo.textContent  = ms.filter(m => m.category === 'video').length;
+  dom.badgeAll.textContent = ms.length;
+  dom.badgeLlm.textContent = ms.filter(m => m.category === 'llm').length;
+  dom.badgeVision.textContent = ms.filter(m => m.category === 'vision').length;
+  dom.badgeMultimodal.textContent = ms.filter(m => m.category === 'multimodal').length;
+  dom.badgeEmbedding.textContent = ms.filter(m => m.category === 'embedding').length;
   
-  $$('#chips .chip').forEach(el => {
-    el.classList.toggle('active', el.dataset.filter === state.selectedFilter);
+  $$('#tabBar .tab').forEach(el => {
+    el.classList.toggle('active', el.dataset.tab === state.activeTab);
   });
 }
 
@@ -710,7 +704,7 @@ function escHtml(str) {
 function renderTable() {
   const rows = state.filtered;
   if (!rows.length) {
-    dom.tableBody.innerHTML = `<tr><td colspan="5">
+    dom.tableBody.innerHTML = `<tr><td colspan="3">
       <div class="empty-state">
         <div class="icon">🔍</div>
         <h3>No models match</h3>
@@ -731,8 +725,6 @@ function renderTable() {
         </div>
       </td>
       <td><span class="type-badge ${m.category}">${meta.icon} ${meta.label}</span></td>
-      <td><span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">${m.contextWindow}</span></td>
-      <td><span style="color:var(--jade);">● Available</span></td>
       <td style="text-align:right;">
         <button class="action-btn primary test-btn" data-id="${escHtml(m.id)}">
           <span class="icon">▶</span> Test
@@ -763,60 +755,155 @@ function renderTable() {
 function openModal(model) {
   state.currentModel = model;
   state.chatHistory = [];
+  state.isStreaming = false;
   
   const meta = getCategoryMeta(model.category);
   dom.modalIcon.textContent = meta.icon;
   dom.modalTitle.textContent = `Test ${meta.label} Model`;
-  dom.modalModelId.textContent = `Model: ${model.id} (${state.currentRegion})`;
+  dom.modalModelId.textContent = `Model: ${model.id} (Singapore)`;
   dom.modalDesc.textContent = model.description || 'No description available.';
   
-  // Reset chat
-  dom.chatMessages.innerHTML = '<div class="empty">Start a conversation…</div>';
-  dom.chatInput.value = '';
-  dom.chatSend.disabled = false;
-  dom.chatSend.textContent = 'Send';
-  state.isStreaming = false;
-  
+  dom.modalContent.innerHTML = buildModalContent(model);
   dom.modalOverlay.classList.add('active');
-  dom.chatInput.focus();
+  
+  // Bind events after content is rendered
+  bindModalEvents(model);
 }
 
-function addMessage(role, text) {
-  const empty = dom.chatMessages.querySelector('.empty');
-  if (empty) empty.remove();
-  const div = document.createElement('div');
-  div.className = `msg ${role}`;
-  div.textContent = (role === 'user' ? '🧑 ' : role === 'assistant' ? '🤖 ' : '⚠️ ') + text;
-  dom.chatMessages.appendChild(div);
-  dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
-  return div;
+function buildModalContent(model) {
+  const meta = getCategoryMeta(model.category);
+  
+  // LLM / Multi-modal - Chat interface
+  if (model.category === 'llm' || model.category === 'multimodal') {
+    return `
+      <div class="chat-messages" id="chatMessages">
+        <div class="empty">Start a conversation…</div>
+      </div>
+      <textarea id="chatInput" placeholder="Type your message… (Enter to send)" rows="3"></textarea>
+      <div class="input-group">
+        <button class="send-btn" id="chatSend">Send</button>
+        <button class="clear-btn" id="chatClear">Clear</button>
+      </div>
+    `;
+  }
+  
+  // Vision - Image generation
+  if (model.category === 'vision') {
+    return `
+      <textarea id="visionPrompt" placeholder="Describe the image you want to generate…" rows="3">A beautiful sunset over mountains with vibrant colors</textarea>
+      <div class="select-group">
+        <div>
+          <label>Size</label>
+          <select id="visionSize">
+            <option value="512*512">512 × 512</option>
+            <option value="1024*1024" selected>1024 × 1024</option>
+            <option value="1792*1024">1792 × 1024</option>
+            <option value="1024*1792">1024 × 1792</option>
+          </select>
+        </div>
+        <div>
+          <label>Count</label>
+          <select id="visionN">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-group">
+        <button class="send-btn" id="visionBtn">🎨 Generate Image</button>
+      </div>
+      <div class="result-box" id="visionResult" style="color:var(--text-dim);text-align:center;">Generated images will appear here…</div>
+    `;
+  }
+  
+  // Embedding
+  if (model.category === 'embedding') {
+    return `
+      <textarea id="embedText" placeholder="Enter text to generate an embedding vector…" rows="3">Hello world, this is a test sentence for embedding.</textarea>
+      <div class="input-group">
+        <button class="send-btn" id="embedBtn">📊 Generate Embedding</button>
+      </div>
+      <div class="result-box" id="embedResult" style="color:var(--text-dim);font-family:var(--font-mono);font-size:12px;word-break:break-all;">Embedding vector will appear here…</div>
+    `;
+  }
+  
+  return `<p style="color:var(--text-muted);">No test interface available for this model type.</p>`;
 }
 
-async function sendMessage() {
-  const text = dom.chatInput.value.trim();
+function bindModalEvents(model) {
+  // Chat events
+  const chatInput = document.getElementById('chatInput');
+  const chatSend = document.getElementById('chatSend');
+  const chatClear = document.getElementById('chatClear');
+  
+  if (chatSend) {
+    chatSend.addEventListener('click', () => sendChatMessage(model));
+    chatInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage(model);
+      }
+    });
+  }
+  if (chatClear) {
+    chatClear.addEventListener('click', () => {
+      const msgs = document.getElementById('chatMessages');
+      if (msgs) msgs.innerHTML = '<div class="empty">Start a conversation…</div>';
+      state.chatHistory = [];
+    });
+  }
+  
+  // Vision events
+  const visionBtn = document.getElementById('visionBtn');
+  if (visionBtn) {
+    visionBtn.addEventListener('click', () => generateImage(model));
+  }
+  
+  // Embedding events
+  const embedBtn = document.getElementById('embedBtn');
+  if (embedBtn) {
+    embedBtn.addEventListener('click', () => generateEmbedding(model));
+  }
+}
+
+async function sendChatMessage(model) {
+  const input = document.getElementById('chatInput');
+  const msgs = document.getElementById('chatMessages');
+  const sendBtn = document.getElementById('chatSend');
+  
+  if (!input || !msgs || !sendBtn) return;
+  
+  const text = input.value.trim();
   if (!text || state.isStreaming) return;
   
-  dom.chatInput.value = '';
-  addMessage('user', text);
+  input.value = '';
+  
+  // Add user message
+  const empty = msgs.querySelector('.empty');
+  if (empty) empty.remove();
+  const userDiv = document.createElement('div');
+  userDiv.className = 'msg user';
+  userDiv.textContent = '🧑 ' + text;
+  msgs.appendChild(userDiv);
   state.chatHistory.push({ role: 'user', content: text });
   
-  dom.chatSend.disabled = true;
-  dom.chatSend.textContent = '…';
+  sendBtn.disabled = true;
+  sendBtn.textContent = '…';
   state.isStreaming = true;
   
-  const respDiv = addMessage('assistant', '');
+  const respDiv = document.createElement('div');
+  respDiv.className = 'msg assistant';
+  respDiv.textContent = '🤖 ';
+  msgs.appendChild(respDiv);
   let fullText = '';
   
   try {
-    const region = state.currentRegion;
     const res = await fetch('/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Region': region,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: state.currentModel.id,
+        model: model.id,
         messages: state.chatHistory,
         stream: true,
       }),
@@ -849,7 +936,7 @@ async function sendMessage() {
           if (delta) {
             fullText += delta;
             respDiv.textContent = '🤖 ' + fullText;
-            dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+            msgs.scrollTop = msgs.scrollHeight;
           }
         } catch (_) {}
       }
@@ -865,61 +952,146 @@ async function sendMessage() {
     respDiv.textContent = '⚠️ ' + err.message;
   }
   
-  dom.chatSend.disabled = false;
-  dom.chatSend.textContent = 'Send';
+  sendBtn.disabled = false;
+  sendBtn.textContent = 'Send';
   state.isStreaming = false;
-  dom.chatInput.focus();
+  input.focus();
 }
 
-// ── Modal Events ─────────────────────────────────────────────────────────
-dom.modalClose.addEventListener('click', () => {
-  dom.modalOverlay.classList.remove('active');
-});
+async function generateImage(model) {
+  const prompt = document.getElementById('visionPrompt');
+  const size = document.getElementById('visionSize');
+  const n = document.getElementById('visionN');
+  const result = document.getElementById('visionResult');
+  const btn = document.getElementById('visionBtn');
+  
+  if (!prompt || !result || !btn) return;
+  
+  const text = prompt.value.trim();
+  if (!text) { result.textContent = '⚠️ Please enter a prompt.'; return; }
+  
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Generating…';
+  result.style.color = 'var(--text-muted)';
+  result.textContent = 'Generating image…';
+  
+  try {
+    const res = await fetch('/v1/images/generations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model.id,
+        prompt: text,
+        size: size?.value || '1024*1024',
+        n: parseInt(n?.value || '1'),
+      }),
+    });
+    
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Generation failed');
+    
+    const images = data.data || [];
+    if (!images.length) throw new Error('No images returned');
+    
+    result.style.color = 'var(--text)';
+    result.innerHTML = images.map(img => {
+      const src = img.url || img.b64_json;
+      if (!src) return '';
+      return `<img src="${src}" style="max-width:100%;border-radius:var(--radius-sm);margin-top:6px;" alt="Generated image" />`;
+    }).join('');
+  } catch (err) {
+    result.style.color = 'var(--red)';
+    result.textContent = '❌ ' + err.message;
+  }
+  
+  btn.disabled = false;
+  btn.innerHTML = '🎨 Generate Image';
+}
 
+async function generateEmbedding(model) {
+  const text = document.getElementById('embedText');
+  const result = document.getElementById('embedResult');
+  const btn = document.getElementById('embedBtn');
+  
+  if (!text || !result || !btn) return;
+  
+  const input = text.value.trim();
+  if (!input) { result.textContent = '⚠️ Please enter some text.'; return; }
+  
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Generating…';
+  result.style.color = 'var(--text-muted)';
+  result.textContent = 'Generating embedding…';
+  
+  try {
+    const res = await fetch('/v1/embeddings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model.id,
+        input: input,
+      }),
+    });
+    
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Generation failed');
+    
+    const vector = data.data?.[0]?.embedding;
+    if (!vector) throw new Error('No embedding in response');
+    
+    const preview = vector.slice(0, 8).map(v => v.toFixed(6)).join(', ');
+    result.style.color = 'var(--text)';
+    result.innerHTML = `<span style="color:var(--jade);">${vector.length} dimensions</span>\n[${preview}, …]`;
+  } catch (err) {
+    result.style.color = 'var(--red)';
+    result.textContent = '❌ ' + err.message;
+  }
+  
+  btn.disabled = false;
+  btn.innerHTML = '📊 Generate Embedding';
+}
+
+// ── Modal Controls ─────────────────────────────────────────────────────────
+dom.modalClose.addEventListener('click', () => dom.modalOverlay.classList.remove('active'));
 dom.modalOverlay.addEventListener('click', (e) => {
   if (e.target === dom.modalOverlay) dom.modalOverlay.classList.remove('active');
 });
-
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') dom.modalOverlay.classList.remove('active');
-  if (e.key === 'Enter' && !e.shiftKey && dom.modalOverlay.classList.contains('active')) {
-    e.preventDefault();
-    sendMessage();
-  }
 });
 
-dom.chatSend.addEventListener('click', sendMessage);
-dom.chatClear.addEventListener('click', () => {
-  dom.chatMessages.innerHTML = '<div class="empty">Start a conversation…</div>';
-  state.chatHistory = [];
-});
-
-// ── Region Change ────────────────────────────────────────────────────────
-dom.regionSelect.addEventListener('change', async (e) => {
-  const region = e.target.value;
-  state.currentRegion = region;
-  localStorage.setItem('selectedRegion', region);
-  await loadModels();
-  await checkHealth();
-});
-
-// ── Filter Events ────────────────────────────────────────────────────────
-dom.chips.addEventListener('click', e => {
-  const chip = e.target.closest('.chip');
-  if (!chip) return;
-  state.selectedFilter = chip.dataset.filter;
+// ── Tab Events ─────────────────────────────────────────────────────────────
+dom.tabBar.addEventListener('click', e => {
+  const tab = e.target.closest('.tab');
+  if (!tab) return;
+  state.activeTab = tab.dataset.tab;
   applyFilters();
   render();
 });
 
+// ── Stats Click to Switch Tab ─────────────────────────────────────────────
+document.querySelectorAll('.stat-card[data-tab]').forEach(el => {
+  el.addEventListener('click', () => {
+    const tab = el.dataset.tab;
+    state.activeTab = tab;
+    // Update tab UI
+    $$('#tabBar .tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.tab === tab);
+    });
+    applyFilters();
+    render();
+  });
+});
+
+// ── Search ─────────────────────────────────────────────────────────────────
 dom.searchInput.addEventListener('input', e => {
   state.search = e.target.value.trim().toLowerCase();
   applyFilters();
   render();
 });
 
-// ── Sort ─────────────────────────────────────────────────────────────────
-document.querySelector('thead').addEventListener('click', e => {
+// ── Sort ───────────────────────────────────────────────────────────────────
+document.querySelector('thead')?.addEventListener('click', e => {
   const th = e.target.closest('th[data-sort]');
   if (!th) return;
   const key = th.dataset.sort;
@@ -929,7 +1101,7 @@ document.querySelector('thead').addEventListener('click', e => {
   render();
 });
 
-// ── Refresh ──────────────────────────────────────────────────────────────
+// ── Refresh ────────────────────────────────────────────────────────────────
 dom.refreshBtn.addEventListener('click', () => {
   dom.refreshBtn.textContent = '⟳ Loading…';
   dom.refreshBtn.disabled = true;
@@ -939,25 +1111,22 @@ dom.refreshBtn.addEventListener('click', () => {
   });
 });
 
-// ── Health Check ─────────────────────────────────────────────────────────
+// ── Health Check ───────────────────────────────────────────────────────────
 async function checkHealth() {
-  const region = state.currentRegion;
   try {
-    const res = await fetch(`/health?region=${region}`, {
-      headers: { 'X-Region': region }
-    });
+    const res = await fetch('/health');
     const data = await res.json();
     const ok = data.apiKeyConfigured ?? data.status === 'ok';
     dom.healthDot.className = 'dot ' + (ok ? 'ok' : 'bad');
-    dom.healthLabel.textContent = ok ? `ready (${data.region || region})` : 'no API key';
+    dom.healthLabel.textContent = ok ? 'ready' : 'no API key';
+    if (data.workspace) dom.workspaceLabel.textContent = data.workspace;
   } catch (_) {
     dom.healthDot.className = 'dot bad';
     dom.healthLabel.textContent = 'unreachable';
   }
 }
 
-// ── Init ─────────────────────────────────────────────────────────────────
-dom.regionSelect.value = state.currentRegion;
+// ── Init ───────────────────────────────────────────────────────────────────
 loadModels();
 checkHealth();
 setInterval(checkHealth, 30000);
