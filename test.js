@@ -1,18 +1,14 @@
 // test.js
-// Model tester for Alibaba Cloud Model Studio - Singapore Region Only
-// Tests all models in the Singapore region
+// Complete model tester for Alibaba Cloud Model Studio - Singapore Region
+// Tests all models with correct endpoints and payloads
 
 import fetch from 'node-fetch';
 import fs from 'fs';
+import WebSocket from 'ws';
 
 // ── Configuration ──────────────────────────────────────────────────────────
-// Your API key for Singapore
 const API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyyyyyy';
-
-// Workspace ID for Singapore
 const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
-
-// Singapore base URL (includes /compatible-mode/v1 for chat/embedding)
 const BASE_URL = `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`;
 
 // ── All Models from Your List ──────────────────────────────────────────────
@@ -105,8 +101,8 @@ const ALL_MODELS = {
     'qwen-vl-ocr',
     'qwen3-next-80b-a3b-instruct',
   ],
-  
-  // Vision Models
+
+  // Vision Models (Qwen-Image & Wan)
   vision: [
     'wan2.1-vace-plus',
     'wan2.7-videoedit',
@@ -167,7 +163,7 @@ const ALL_MODELS = {
     'happyhorse-1.0-i2v',
     'wan2.7-image',
   ],
-  
+
   // Multi-modal Models
   multimodal: [
     'qwen3.5-omni-plus-2026-03-15',
@@ -188,7 +184,7 @@ const ALL_MODELS = {
     'qwen3.5-omni-flash-2026-03-15',
     'qwen3-omni-flash-2025-09-15',
   ],
-  
+
   // Audio Models
   audio: [
     'qwen3-asr-flash-2025-09-08',
@@ -230,8 +226,9 @@ const ALL_MODELS = {
     'qwen3-asr-flash',
     'fun-asr-flash-2026-06-15',
     'qwen-voice-design',
+    'fun-music-v1',
   ],
-  
+
   // Embedding Models
   embedding: [
     'tongyi-embedding-vision-flash',
@@ -242,27 +239,77 @@ const ALL_MODELS = {
   ],
 };
 
-// ── Test Functions ──────────────────────────────────────────────────────────
+// ── Helper Functions ──────────────────────────────────────────────────────
 
-// Test Chat/LLM models using /compatible-mode/v1/chat/completions
-async function testChatModel(modelId, apiKey) {
+function aliHeaders(extra = {}) {
+  return {
+    'Authorization': `Bearer ${API_KEY}`,
+    ...extra,
+  };
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
+  for (let i = 0; i < maxAttempts; i++) {
+    await sleep(intervalMs);
+    try {
+      const response = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, {
+        headers: aliHeaders()
+      });
+      const data = await response.json();
+      const status = data.output?.task_status;
+      
+      if (status === 'SUCCEEDED') {
+        return { success: true, data };
+      }
+      if (status === 'FAILED') {
+        return { 
+          success: false, 
+          error: data.output?.message || data.message || 'Task failed',
+          data 
+        };
+      }
+    } catch (err) {
+      // Continue polling
+    }
+  }
+  return { success: false, error: 'Polling timeout' };
+}
+
+// ── Test Functions ────────────────────────────────────────────────────────
+
+// 1. LLM Models (Chat)
+async function testLLMModel(modelId) {
   const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
   
-  const payload = {
+  let payload = {
     model: modelId,
-    messages: [
-      { role: 'user', content: 'Say "Hello" in one word.' }
-    ],
+    messages: [{ role: 'user', content: 'Say "Hello" in one word.' }],
     max_tokens: 10,
   };
-  
+
+  // Special handling for qwen3-14b
+  if (modelId === 'qwen3-14b') {
+    payload.enable_thinking = false;
+  }
+
+  // Special handling for qwen-vl-ocr
+  if (modelId === 'qwen-vl-ocr' || modelId === 'qwen-vl-ocr-2025-11-20') {
+    payload.messages = [
+      {
+        role: 'user',
+        content: 'Say "Hello" in one word.'
+      }
+    ];
+  }
+
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
     
@@ -271,37 +318,388 @@ async function testChatModel(modelId, apiKey) {
     if (response.ok && data.choices && data.choices.length > 0) {
       return { 
         success: true, 
-        message: data.choices[0].message.content.substring(0, 50),
-        status: response.status 
-      };
-    } else {
-      return { 
-        success: false, 
-        error: data.error?.message || data.message || 'Unknown error',
+        message: data.choices[0].message?.content?.substring(0, 50) || 'OK',
         status: response.status 
       };
     }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// Test Embedding models using /compatible-mode/v1/embeddings
-async function testEmbeddingModel(modelId, apiKey) {
+// 2. Vision Models (Qwen-Image series - synchronous)
+async function testQwenImageModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { text: 'A simple red apple on a white table, realistic photography' }
+          ]
+        }
+      ]
+    },
+    parameters: {
+      negative_prompt: 'Low resolution, low quality, distorted, blurry',
+      prompt_extend: true,
+      watermark: false,
+      size: '1024*1024'
+    }
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.output && data.output.choices) {
+      return { 
+        success: true, 
+        message: 'Image generated successfully',
+        status: response.status 
+      };
+    }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 3. Vision Models (Wan2.6 - synchronous)
+async function testWan26Model(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { text: 'A simple red apple on a white table, realistic photography' }
+          ]
+        }
+      ]
+    },
+    parameters: {
+      prompt_extend: true,
+      watermark: false,
+      n: 1,
+      size: '1280*1280'
+    }
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.output && data.output.choices) {
+      return { 
+        success: true, 
+        message: 'Image generated successfully',
+        status: response.status 
+      };
+    }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 4. Vision Models (Wan2.5 and earlier - asynchronous)
+async function testWan25Model(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      prompt: 'A simple red apple on a white table, realistic photography'
+    },
+    parameters: {
+      size: '1280*1280',
+      n: 1,
+      prompt_extend: true,
+      watermark: false
+    }
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      }),
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.output && data.output.task_id) {
+      // Poll for result
+      const result = await pollTask(data.output.task_id);
+      if (result.success) {
+        return { 
+          success: true, 
+          message: 'Image generated successfully',
+          status: response.status 
+        };
+      }
+      return { 
+        success: false, 
+        error: result.error || 'Polling failed',
+        status: response.status 
+      };
+    }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 5. Vision Models - determine which test to use
+async function testVisionModel(modelId) {
+  // Qwen-Image models (synchronous)
+  if (modelId.startsWith('qwen-image')) {
+    return await testQwenImageModel(modelId);
+  }
+  
+  // Wan2.6 models (synchronous)
+  if (modelId === 'wan2.6-t2i' || modelId === 'wan2.6-image') {
+    return await testWan26Model(modelId);
+  }
+  
+  // Wan2.5 and earlier (asynchronous)
+  if (modelId.includes('wan2.5') || modelId.includes('wan2.2') || modelId.includes('wan2.1')) {
+    return await testWan25Model(modelId);
+  }
+  
+  // Default: try async
+  return await testWan25Model(modelId);
+}
+
+// 6. Video Models (Wan & HappyHorse)
+async function testVideoModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
+  
+  let payload = {
+    model: modelId,
+    input: {
+      prompt: 'A simple scene: a red ball bouncing on a wooden floor, slow motion'
+    },
+    parameters: {
+      resolution: '720P',
+      duration: 5
+    }
+  };
+
+  // HappyHorse models use "ratio" parameter
+  if (modelId.startsWith('happyhorse')) {
+    payload.parameters.ratio = '16:9';
+  }
+
+  // Wan models may support prompt_extend and watermark
+  if (modelId.startsWith('wan')) {
+    payload.parameters.prompt_extend = true;
+    payload.parameters.watermark = false;
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      }),
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.output && data.output.task_id) {
+      // Poll for result (videos take longer)
+      const result = await pollTask(data.output.task_id, 60, 10000);
+      if (result.success) {
+        return { 
+          success: true, 
+          message: 'Video generated successfully',
+          status: response.status 
+        };
+      }
+      return { 
+        success: false, 
+        error: result.error || 'Polling failed',
+        status: response.status 
+      };
+    }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 7. Multi-modal Models (use chat endpoint)
+async function testMultimodalModel(modelId) {
+  // Realtime models need WebSocket - skip for now
+  if (modelId.includes('realtime')) {
+    return { 
+      success: false, 
+      error: 'WebSocket required - not tested via HTTP',
+      status: 0 
+    };
+  }
+  
+  const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
+  
+  const payload = {
+    model: modelId,
+    messages: [{ role: 'user', content: 'Say "Hello" in one word.' }],
+    max_tokens: 10,
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.choices && data.choices.length > 0) {
+      return { 
+        success: true, 
+        message: data.choices[0].message?.content?.substring(0, 50) || 'OK',
+        status: response.status 
+      };
+    }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 8. Audio Models
+async function testAudioModel(modelId) {
+  // Music generation (fun-music-v1)
+  if (modelId === 'fun-music-v1') {
+    const url = `${BASE_URL}/api/v1/services/audio/music/generation`;
+    
+    const payload = {
+      model: modelId,
+      input: {
+        prompt: 'Fresh summer folk song, acoustic guitar and harmonica accompaniment, upbeat tempo',
+        gender: 'female'
+      }
+    };
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: aliHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        return { 
+          success: true, 
+          message: 'Music generation request accepted',
+          status: response.status 
+        };
+      }
+      return { 
+        success: false, 
+        error: data.error?.message || data.message || 'Unknown error',
+        status: response.status 
+      };
+    } catch (error) {
+      return { success: false, error: error.message, status: 0 };
+    }
+  }
+
+  // ASR file-based models (need file upload - skip)
+  if (modelId.includes('asr') || modelId.includes('fun-asr')) {
+    return { 
+      success: false, 
+      error: 'File upload required - not tested',
+      status: 0 
+    };
+  }
+
+  // TTS models (need audio generation - skip)
+  if (modelId.includes('tts') || modelId.includes('cosyvoice')) {
+    return { 
+      success: false, 
+      error: 'TTS requires audio output - not tested',
+      status: 0 
+    };
+  }
+
+  // Realtime models (WebSocket)
+  if (modelId.includes('realtime') || modelId.includes('livetranslate')) {
+    return { 
+      success: false, 
+      error: 'WebSocket required - not tested via HTTP',
+      status: 0 
+    };
+  }
+
+  return { success: false, error: 'Unknown audio model type', status: 0 };
+}
+
+// 9. Embedding Models
+async function testEmbeddingModel(modelId) {
   const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
   
   const payload = {
     model: modelId,
-    input: 'Hello world',
+    input: 'Hello world, this is a test.',
   };
-  
+
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: aliHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
     
@@ -313,159 +711,40 @@ async function testEmbeddingModel(modelId, apiKey) {
         message: `Embedding vector length: ${data.data[0].embedding.length}`,
         status: response.status 
       };
-    } else {
-      return { 
-        success: false, 
-        error: data.error?.message || data.message || 'Unknown error',
-        status: response.status 
-      };
     }
+    return { 
+      success: false, 
+      error: data.error?.message || data.message || 'Unknown error',
+      status: response.status 
+    };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// Test Vision models using /api/v1/services/aigc/text2image/image-synthesis
-async function testVisionModel(modelId, apiKey) {
-  const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
-  
-  const payload = {
-    model: modelId,
-    input: {
-      prompt: 'A simple red apple on a white table'
-    },
-    parameters: {
-      size: '512*512',
-      n: 1
-    }
-  };
-  
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'X-DashScope-Async': 'enable',
-      },
-      body: JSON.stringify(payload),
-    });
-    
-    const data = await response.json();
-    
-    if (response.ok && data.output && data.output.task_id) {
-      return { 
-        success: true, 
-        message: `Task created: ${data.output.task_id}`,
-        status: response.status 
-      };
-    } else {
-      return { 
-        success: false, 
-        error: data.error?.message || data.message || 'Unknown error',
-        status: response.status 
-      };
-    }
-  } catch (error) {
-    return { success: false, error: error.message, status: 0 };
-  }
-}
+// ── Model Router ──────────────────────────────────────────────────────────
 
-// Test Audio ASR models using /api/v1/services/audio/asr/transcription
-async function testAudioASR(modelId, apiKey) {
-  const url = `${BASE_URL}/api/v1/services/audio/asr/transcription`;
-  
-  // Create a small silent audio file (1 second of silence in base64)
-  const silenceWav = Buffer.from([
-    0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
-    0x66, 0x6D, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
-    0x40, 0x1F, 0x00, 0x00, 0x40, 0x1F, 0x00, 0x00, 0x01, 0x00, 0x08, 0x00,
-    0x64, 0x61, 0x74, 0x61, 0x00, 0x00, 0x00, 0x00
-  ]);
-  
-  try {
-    const formData = new FormData();
-    formData.append('model', modelId);
-    formData.append('file', new Blob([silenceWav]), 'silence.wav');
-    formData.append('language', 'auto');
-    
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: formData,
-    });
-    
-    const data = await response.json();
-    
-    if (response.ok) {
-      return { 
-        success: true, 
-        message: 'ASR request accepted',
-        status: response.status 
-      };
-    } else {
-      return { 
-        success: false, 
-        error: data.error?.message || data.message || 'Unknown error',
-        status: response.status 
-      };
-    }
-  } catch (error) {
-    return { success: false, error: error.message, status: 0 };
-  }
-}
-
-// Test Audio TTS models using /api/v1/services/audio/tts/call
-async function testAudioTTS(modelId, apiKey) {
-  const url = `${BASE_URL}/api/v1/services/audio/tts/call`;
-  
-  const payload = {
-    model: modelId,
-    input: {
-      text: 'Hello, this is a test.'
-    },
-    parameters: {
-      voice: 'longhua',
-      speed: 1.0,
-      format: 'mp3'
-    }
-  };
-  
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-    
-    if (response.ok) {
-      return { 
-        success: true, 
-        message: 'TTS request accepted',
-        status: response.status 
-      };
-    } else {
-      const data = await response.json();
-      return { 
-        success: false, 
-        error: data.error?.message || data.message || 'Unknown error',
-        status: response.status 
-      };
-    }
-  } catch (error) {
-    return { success: false, error: error.message, status: 0 };
+async function testModel(modelId, category) {
+  switch (category) {
+    case 'llm':
+      return await testLLMModel(modelId);
+    case 'vision':
+      return await testVisionModel(modelId);
+    case 'multimodal':
+      return await testMultimodalModel(modelId);
+    case 'audio':
+      return await testAudioModel(modelId);
+    case 'embedding':
+      return await testEmbeddingModel(modelId);
+    default:
+      return { success: false, error: 'Unknown category', status: 0 };
   }
 }
 
 // ── Main Test Runner ──────────────────────────────────────────────────────
 
 async function runTests() {
-  console.log('\n🚀 Starting Model Tests - Singapore Region\n');
+  console.log('\n🚀 Starting Complete Model Tests - Singapore Region\n');
   console.log('=' .repeat(80));
   console.log(`📍 Workspace: ${WORKSPACE_ID}`);
   console.log(`🔗 Base URL: ${BASE_URL}`);
@@ -483,9 +762,8 @@ async function runTests() {
     embedding: { working: [], failed: [] },
   };
   
-  const apiKey = API_KEY;
-  if (!apiKey || apiKey.includes('yyyyyy')) {
-    console.log('❌ API key not configured. Please set ALIBABA_API_KEY_SINGAPORE or update the script.');
+  if (!API_KEY || API_KEY.includes('yyyyyy')) {
+    console.log('❌ API key not configured. Please set ALIBABA_API_KEY_SINGAPORE.');
     return;
   }
   
@@ -508,24 +786,7 @@ async function runTests() {
     
     process.stdout.write(`  [${testCount}/${allModels.length}] Testing: ${modelId}... `);
     
-    let testResult;
-    
-    // Choose test function based on category
-    if (category === 'embedding') {
-      testResult = await testEmbeddingModel(modelId, apiKey);
-    } else if (category === 'vision') {
-      testResult = await testVisionModel(modelId, apiKey);
-    } else if (category === 'audio') {
-      // Try ASR first, fallback to TTS
-      testResult = await testAudioASR(modelId, apiKey);
-      if (!testResult.success && testResult.status === 404) {
-        testResult = await testAudioTTS(modelId, apiKey);
-      }
-    } else {
-      // LLM and Multimodal use chat endpoint
-      testResult = await testChatModel(modelId, apiKey);
-    }
-    
+    const testResult = await testModel(modelId, category);
     results.tested++;
     
     if (testResult.success) {
@@ -541,9 +802,9 @@ async function runTests() {
   
   // ── Summary ──────────────────────────────────────────────────────────────
   
-  console.log('\n' + '='.repeat(80));
+  console.log('\n' + '=' .repeat(80));
   console.log(`📊 SINGAPORE REGION SUMMARY`);
-  console.log('='.repeat(80));
+  console.log('=' .repeat(80));
   console.log(`   Total Models: ${results.total}`);
   console.log(`   Tested: ${results.tested}`);
   console.log(`   ✅ Working: ${results.working.length}`);
@@ -553,12 +814,12 @@ async function runTests() {
   // ── Generate Report ──────────────────────────────────────────────────────
   
   let report = '';
-  report += '='.repeat(80) + '\n';
-  report += 'ALIBABA CLOUD MODEL STUDIO - SINGAPORE REGION TEST REPORT\n';
+  report += '=' .repeat(80) + '\n';
+  report += 'ALIBABA CLOUD MODEL STUDIO - COMPLETE TEST REPORT\n';
   report += `Generated: ${new Date().toISOString()}\n`;
   report += `Workspace: ${WORKSPACE_ID}\n`;
   report += `Base URL: ${BASE_URL}\n`;
-  report += '='.repeat(80) + '\n\n';
+  report += '=' .repeat(80) + '\n\n';
   
   // Summary
   report += '📊 SUMMARY\n';
@@ -569,43 +830,30 @@ async function runTests() {
   report += `  ❌ Failed: ${results.failed.length}\n`;
   report += `  Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%\n`;
   
-  // Working Models
-  report += '\n\n✅ WORKING MODELS\n';
+  // Working Models by Category
+  report += '\n\n✅ WORKING MODELS BY CATEGORY\n';
   report += '-'.repeat(40) + '\n';
   
-  if (results.working.length === 0) {
-    report += '  (none)\n';
-  } else {
-    // Group by category
-    const categories = {};
-    for (const m of results.working) {
-      if (!categories[m.category]) categories[m.category] = [];
-      categories[m.category].push(m.id);
-    }
-    for (const [cat, models] of Object.entries(categories)) {
-      report += `\n  ${cat.toUpperCase()}: ${models.length} models\n`;
-      for (const model of models) {
-        report += `    ✅ ${model}\n`;
+  const categories = ['llm', 'vision', 'multimodal', 'audio', 'embedding'];
+  for (const cat of categories) {
+    const catResults = results[cat];
+    report += `\n${cat.toUpperCase()}: ${catResults.working.length} working\n`;
+    if (catResults.working.length > 0) {
+      for (const m of catResults.working) {
+        report += `    ✅ ${m.id}\n`;
       }
     }
   }
   
-  // Failed Models
-  report += '\n\n❌ FAILED MODELS\n';
+  // Failed Models by Category
+  report += '\n\n❌ FAILED MODELS BY CATEGORY\n';
   report += '-'.repeat(40) + '\n';
   
-  if (results.failed.length === 0) {
-    report += '  (none)\n';
-  } else {
-    // Group by category
-    const categories = {};
-    for (const m of results.failed) {
-      if (!categories[m.category]) categories[m.category] = [];
-      categories[m.category].push(m);
-    }
-    for (const [cat, models] of Object.entries(categories)) {
-      report += `\n  ${cat.toUpperCase()}: ${models.length} models\n`;
-      for (const m of models) {
+  for (const cat of categories) {
+    const catResults = results[cat];
+    report += `\n${cat.toUpperCase()}: ${catResults.failed.length} failed\n`;
+    if (catResults.failed.length > 0) {
+      for (const m of catResults.failed) {
         report += `    ❌ ${m.id} - ${m.error}\n`;
       }
     }
@@ -619,31 +867,31 @@ async function runTests() {
     report += '\n  Use these working models:\n';
     const topModels = results.working.slice(0, 10);
     for (const m of topModels) {
-      report += `    ✅ ${m.id}\n`;
+      report += `    ✅ ${m.id} (${m.category})\n`;
     }
     if (results.working.length > 10) {
       report += `    ... and ${results.working.length - 10} more\n`;
     }
   }
   
-  report += '\n' + '='.repeat(80) + '\n';
+  report += '\n' + '=' .repeat(80) + '\n';
   report += 'END OF REPORT\n';
-  report += '='.repeat(80) + '\n';
+  report += '=' .repeat(80) + '\n';
   
   // Write to file
-  fs.writeFileSync('test-report-singapore.txt', report);
-  console.log('\n📄 Report saved to test-report-singapore.txt');
+  fs.writeFileSync('test-report-complete.txt', report);
+  console.log('\n📄 Report saved to test-report-complete.txt');
   
-  // Also print to console
-  console.log('\n' + report);
+  // Print short summary
+  console.log('\n' + report.substring(0, 500) + '...\n');
+  console.log('📄 Full report saved to test-report-complete.txt');
   
   return results;
 }
 
 // ── Run Tests ──────────────────────────────────────────────────────────────
 
-console.log('\n🔍 Alibaba Cloud Model Studio - Singapore Region Model Tester\n');
-console.log('⚠️  Make sure to set your API key before running!\n');
+console.log('\n🔍 Alibaba Cloud Model Studio - Complete Model Tester\n');
 console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
 console.log(`   Workspace: ${WORKSPACE_ID}`);
 console.log('\n');
