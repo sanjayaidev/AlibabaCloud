@@ -1,6 +1,6 @@
-// test.js
-// Model tester for Alibaba Cloud Model Studio - Singapore Region
-// v4: Fixed image path handling - looks in project folder
+// test-fixable.js
+// Tests only the models that can be fixed by adjusting parameters
+// Based on v4 test results - 19 fixable models
 
 import fetch from 'node-fetch';
 import fs from 'fs';
@@ -15,223 +15,57 @@ const API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyy
 const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
 const BASE_URL = `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`;
 
-// Image paths - check project folder first
+// Image paths
 const LOCAL_IMAGE_PATHS = [
   process.env.TEST_IMAGE_PATH,
-  path.join(__dirname, 'logo.png'),        // Same folder as test.js
-  path.join(process.cwd(), 'logo.png'),    // Current working directory
-  '/app/logo.png',                          // Docker container app folder
-  '/root/logo.png',                         // Root folder (fallback)
+  path.join(__dirname, 'logo.png'),
+  path.join(process.cwd(), 'logo.png'),
+  '/app/logo.png',
+  '/root/logo.png',
 ].filter(Boolean);
 
-// Public fallback image URL (the one you provided)
 const PUBLIC_IMAGE_URL = 'https://i.ibb.co/QBP2NHS/gemini-1781172121942-png.jpg';
 const TEST_FIRST_FRAME_URL = 'https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/wpimhv/rap.png';
-
 const QWEN_IMAGE_ALLOWED_SIZE = '1328*1328';
 
-// ── Previously Failed Models Only ──────────────────────────────────────────
-const FAILED_MODELS = {
-  llm: [
-    'qwen-vl-ocr-2025-11-20',
-    'wan2.2-kf2v-flash',
-    'qvq-max',
-    'qwen3-14b',
-    'qwen-plus-2025-07-14',
-    'qwen-vl-ocr',
-  ],
-
+// ── Models that can be fixed with parameter adjustments ──────────────────
+const FIXABLE_MODELS = {
+  // These need different media field names
   vision: [
-    'wan2.1-vace-plus',
-    'wan2.7-videoedit',
-    'wan2.1-kf2v-plus',
-    'qwen-image-edit-plus',
-    'happyhorse-1.1-i2v',
-    'qwen-image-edit-plus-2025-10-30',
-    'wan2.7-i2v',
-    'wan2.6-image',
-    'wan2.6-t2v',
-    'qwen-image-edit',
-    'qwen-image',
-    'wan2.2-t2v-plus',
-    'qwen-image-2.0',
-    'wan2.7-t2v',
-    'z-image-turbo',
-    'qwen-image-max-2025-12-30',
-    'wan2.7-r2v',
-    'wan2.2-animate-move',
-    'qwen-image-edit-max-2026-01-16',
-    'wan2.6-i2v',
-    'wan2.5-t2v-preview',
-    'wan2.1-t2v-plus',
-    'happyhorse-1.0-t2v',
-    'happyhorse-1.0-r2v',
+    'wan2.7-videoedit',      // Needs input.media with video
+    'wan2.7-r2v',            // Needs input.media with reference_image
+    'wan2.6-i2v',            // Needs input.img_url (not first_frame)
+    'wan2.6-i2v-flash',      // Needs input.img_url (not first_frame)
+    'wan2.5-i2v-preview',    // Needs input.img_url (not first_frame)
+    'wan2.1-i2v-turbo',      // Needs input.img_url (not first_frame)
+    'wan2.1-i2v-plus',       // Needs input.img_url (not first_frame)
+    'wan2.2-i2v-plus',       // Needs input.img_url (not first_frame)
+    'wan2.2-i2v-flash',      // Needs input.img_url (not first_frame)
+    'happyhorse-1.0-r2v',    // Needs type: "reference_image"
+    'happyhorse-1.1-r2v',    // Needs type: "reference_image"
+    'happyhorse-1.0-video-edit', // Needs input.media with video
+    'wan2.6-r2v',            // Needs reference_video_urls
+    'wan2.6-r2v-flash',      // Needs reference_video_urls
+  ],
+  
+  // These need the old async endpoint
+  async: [
     'wan2.5-t2i-preview',
-    'wan2.1-i2v-turbo',
-    'wan2.1-t2v-turbo',
     'wan2.1-t2i-turbo',
-    'happyhorse-1.0-video-edit',
-    'happyhorse-1.1-r2v',
-    'wan2.7-i2v-2026-04-25',
-    'happyhorse-1.1-t2v',
-    'wan2.5-i2v-preview',
     'wan2.2-t2i-flash',
-    'wan2.2-i2v-plus',
     'wan2.2-t2i-plus',
-    'wan2.2-i2v-flash',
-    'qwen-image-2.0-2026-03-03',
-    'qwen-image-edit-max',
-    'qwen-image-max',
-    'qwen-image-2.0-pro-2026-03-03',
-    'wan2.5-i2i-preview',
-    'qwen-image-plus',
-    'qwen-image-2.0-pro',
-    'qwen-image-plus-2026-01-09',
-    'wan2.1-i2v-plus',
-    'wan2.7-image-pro',
-    'wan2.6-r2v',
     'wan2.1-t2i-plus',
+    'wan2.5-i2i-preview',
+  ],
+  
+  // These need different model IDs or are unsupported
+  unsupported: [
+    'wan2.1-vace-plus',
+    'wan2.1-kf2v-plus',
+    'wan2.2-animate-move',
     'wan2.2-animate-mix',
-    'wan2.6-t2i',
-    'qwen-image-2.0-pro-2026-04-22',
-    'wan2.6-i2v-flash',
-    'wan2.7-t2v-2026-04-25',
-    'qwen-image-edit-plus-2025-12-15',
-    'wan2.6-r2v-flash',
-    'happyhorse-1.0-i2v',
-    'wan2.7-image',
-  ],
-
-  multimodal: [
-    'qwen3-omni-flash-realtime-2025-09-15',
-    'qwen3-omni-flash-realtime',
-    'qwen-omni-turbo-realtime-2025-05-08',
-    'qwen3.5-omni-flash-realtime-2026-03-15',
-    'qwen-omni-turbo-realtime',
-    'qwen3.5-omni-plus-realtime',
-    'qwen-omni-turbo-2025-03-26',
-    'qwen3.5-omni-flash-realtime',
-    'qwen3.5-omni-plus-realtime-2026-03-15',
-  ],
-
-  audio: [
-    'qwen3-asr-flash-2025-09-08',
-    'qwen3-omni-30b-a3b-captioner',
-    'qwen3-tts-vd-2026-01-26',
-    'qwen3-tts-vc-realtime-2026-01-15',
-    'cosyvoice-v3-flash',
-    'qwen3-tts-flash-realtime',
-    'fun-asr-2025-08-25',
-    'fun-asr-mtl',
-    'fun-asr-realtime-2025-11-07',
-    'qwen3-tts-flash-2025-09-18',
-    'qwen3-tts-flash',
-    'qwen3-tts-flash-realtime-2025-09-18',
-    'qwen3-asr-flash-realtime-2026-02-10',
-    'qwen3-livetranslate-flash-realtime-2025-09-22',
-    'qwen3-tts-vc-2026-01-22',
-    'qwen3-tts-instruct-flash-2026-01-26',
-    'fun-asr-2025-11-07',
-    'qwen3-tts-flash-2025-11-27',
-    'qwen3-asr-flash-realtime-2025-10-27',
-    'qwen3-asr-flash-realtime',
-    'qwen3-tts-vd-realtime-2025-12-16',
-    'cosyvoice-v3-plus',
-    'qwen3-tts-instruct-flash-realtime-2026-01-22',
-    'qwen3-asr-flash-2026-02-10',
-    'qwen3-tts-instruct-flash',
-    'qwen3-tts-instruct-flash-realtime',
-    'fun-asr-mtl-2025-08-25',
-    'fun-asr-realtime',
-    'qwen3-tts-vd-realtime-2026-01-15',
-    'qwen3-asr-flash-filetrans',
-    'qwen3-asr-flash-filetrans-2025-11-17',
-    'qwen3-livetranslate-flash-realtime',
-    'qwen3-tts-flash-realtime-2025-11-27',
-    'qwen3.5-livetranslate-flash-realtime-2026-05-19',
-    'fun-asr',
-    'qwen3.5-livetranslate-flash-realtime',
-    'qwen3-asr-flash',
-    'fun-asr-flash-2026-06-15',
-    'qwen-voice-design',
-    'fun-music-v1',
-  ],
-
-  embedding: [
-    'tongyi-embedding-vision-flash',
-    'qwen3-rerank',
-    'tongyi-embedding-vision-plus',
   ],
 };
-
-// ── Find and load image ──────────────────────────────────────────────────
-let _cachedImageDataUrl = null;
-let _cachedImagePath = null;
-let _imageLoadError = null;
-
-function findLocalImage() {
-  for (const p of LOCAL_IMAGE_PATHS) {
-    if (p && fs.existsSync(p)) {
-      console.log(`   ✅ Found test image at: ${p}`);
-      return p;
-    }
-  }
-  return null;
-}
-
-function getTestImage() {
-  if (_cachedImageDataUrl && _cachedImagePath) {
-    return { dataUrl: _cachedImageDataUrl, path: _cachedImagePath };
-  }
-  if (_imageLoadError) throw _imageLoadError;
-
-  const localPath = findLocalImage();
-  if (localPath) {
-    try {
-      const buf = fs.readFileSync(localPath);
-      const ext = path.extname(localPath).replace('.', '').toLowerCase() || 'png';
-      const mime = ext === 'jpg' ? 'jpeg' : ext;
-      _cachedImageDataUrl = `data:image/${mime};base64,${buf.toString('base64')}`;
-      _cachedImagePath = localPath;
-      return { dataUrl: _cachedImageDataUrl, path: _cachedImagePath };
-    } catch (err) {
-      console.log(`   ⚠️  Failed to read ${localPath}: ${err.message}`);
-    }
-  }
-
-  console.log(`   ℹ️  No local image found. Using public URL: ${PUBLIC_IMAGE_URL}`);
-  _cachedImagePath = PUBLIC_IMAGE_URL;
-  _cachedImageDataUrl = PUBLIC_IMAGE_URL;
-  return { dataUrl: PUBLIC_IMAGE_URL, path: PUBLIC_IMAGE_URL };
-}
-
-async function fetchImageAsDataUrl(imageUrl) {
-  try {
-    const response = await fetch(imageUrl);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const buffer = await response.arrayBuffer();
-    const base64 = Buffer.from(buffer).toString('base64');
-    const contentType = response.headers.get('content-type') || 'image/jpeg';
-    return `data:${contentType};base64,${base64}`;
-  } catch (err) {
-    throw new Error(`Failed to fetch image from ${imageUrl}: ${err.message}`);
-  }
-}
-
-async function getTestImageDataUrl() {
-  const img = getTestImage();
-  if (img.dataUrl.startsWith('http')) {
-    return await fetchImageAsDataUrl(img.dataUrl);
-  }
-  return img.dataUrl;
-}
-
-function getTestImageUrl() {
-  const img = getTestImage();
-  return img.path;
-}
-
-const imagePath = findLocalImage();
 
 // ── Helper Functions ──────────────────────────────────────────────────────
 
@@ -246,6 +80,35 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function findLocalImage() {
+  for (const p of LOCAL_IMAGE_PATHS) {
+    if (p && fs.existsSync(p)) {
+      return p;
+    }
+  }
+  return null;
+}
+
+async function getTestImageDataUrl() {
+  const localPath = findLocalImage();
+  if (localPath) {
+    try {
+      const buf = fs.readFileSync(localPath);
+      const ext = path.extname(localPath).replace('.', '').toLowerCase() || 'png';
+      const mime = ext === 'jpg' ? 'jpeg' : ext;
+      return `data:image/${mime};base64,${buf.toString('base64')}`;
+    } catch (err) {
+      // Fall through to public URL
+    }
+  }
+  // Fetch from public URL
+  const response = await fetch(PUBLIC_IMAGE_URL);
+  const buffer = await response.arrayBuffer();
+  const base64 = Buffer.from(buffer).toString('base64');
+  const contentType = response.headers.get('content-type') || 'image/jpeg';
+  return `data:${contentType};base64,${base64}`;
+}
+
 async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
   for (let i = 0; i < maxAttempts; i++) {
     await sleep(intervalMs);
@@ -255,275 +118,195 @@ async function pollTask(taskId, maxAttempts = 30, intervalMs = 5000) {
       });
       const data = await response.json();
       const status = data.output?.task_status;
-
-      if (status === 'SUCCEEDED') {
-        return { success: true, data };
-      }
+      if (status === 'SUCCEEDED') return { success: true, data };
       if (status === 'FAILED') {
-        return {
-          success: false,
-          error: data.output?.message || data.message || 'Task failed',
-          data
-        };
+        return { success: false, error: data.output?.message || data.message || 'Task failed', data };
       }
-    } catch (err) {
-      // Continue polling
-    }
+    } catch (err) {}
   }
   return { success: false, error: 'Polling timeout' };
 }
 
-// ── Test Functions ────────────────────────────────────────────────────────
+// ── Test Functions for Fixable Models ────────────────────────────────────
 
-// 1. LLM Models (Chat)
-async function testLLMModel(modelId) {
-  const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
-
-  let messageContent = 'Say "Hello" in one word.';
-
-  const needsImage = modelId === 'qwen-vl-ocr' || modelId === 'qwen-vl-ocr-2025-11-20';
-  let messages;
-  if (needsImage) {
-    let imageUrl;
-    try {
-      imageUrl = await getTestImageDataUrl();
-    } catch (err) {
-      return { success: false, error: err.message, status: 0 };
-    }
-    messages = [
-      {
-        role: 'user',
-        content: [
-          { type: 'image_url', image_url: { url: imageUrl } },
-          { type: 'text', text: 'What text do you see in this image?' },
-        ],
-      },
-    ];
-  } else {
-    messages = [{ role: 'user', content: messageContent }];
-  }
-
-  let payload = {
+// 1. Models that need input.img_url instead of media with first_frame
+async function testImageToVideoModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
+  
+  const payload = {
     model: modelId,
-    messages,
-    max_tokens: 30,
+    input: {
+      prompt: "A cat running on the grass",
+      img_url: TEST_FIRST_FRAME_URL  // Use img_url instead of media array
+    },
+    parameters: {
+      resolution: "720P",
+      duration: 5
+    }
   };
-
-  if (modelId === 'qwen3-14b') {
-    payload.enable_thinking = false;
-  }
 
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      headers: aliHeaders({
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      }),
       body: JSON.stringify(payload),
     });
 
     const data = await response.json();
-
-    if (response.ok && data.choices && data.choices.length > 0) {
-      return {
-        success: true,
-        message: data.choices[0].message?.content?.substring(0, 50) || 'OK',
-        status: response.status
-      };
+    if (response.ok && data.output && data.output.task_id) {
+      const result = await pollTask(data.output.task_id, 60, 10000);
+      if (result.success) {
+        return { success: true, message: 'Video generated with img_url', status: response.status };
+      }
+      return { success: false, error: result.error || 'Polling failed', status: response.status };
     }
-
-    if (response.status === 200) {
-      return {
-        success: false,
-        error: `200 but no choices. Raw body: ${JSON.stringify(data).substring(0, 300)}`,
-        status: response.status
-      };
-    }
-
-    const errMsg = data.error?.message || data.message || 'Unknown error';
-
-    if (/does not support http call/i.test(errMsg)) {
-      return await testNativeDashScopeChat(modelId, messageContent);
-    }
-
-    return { success: false, error: errMsg, status: response.status };
+    return { success: false, error: data.error?.message || data.message || 'Unknown error', status: response.status };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// Fallback native DashScope chat endpoint
-async function testNativeDashScopeChat(modelId, promptText) {
-  const url = `${BASE_URL}/api/v1/services/aigc/text-generation/generation`;
+// 2. Models that need reference_image type
+async function testR2VModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
+  
   const payload = {
     model: modelId,
     input: {
-      messages: [{ role: 'user', content: promptText }],
-    },
-    parameters: {
-      result_format: 'message',
-    },
-  };
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json();
-
-    const content = data.output?.choices?.[0]?.message?.content
-      ?? data.output?.text;
-
-    if (response.ok && content) {
-      return {
-        success: true,
-        message: `[native endpoint] ${String(content).substring(0, 50)}`,
-        status: response.status,
-      };
-    }
-    return {
-      success: false,
-      error: `[native endpoint] ${data.message || data.code || 'Unknown error'}`,
-      status: response.status,
-    };
-  } catch (error) {
-    return { success: false, error: `[native endpoint] ${error.message}`, status: 0 };
-  }
-}
-
-// 2. Vision Models — synchronous multimodal-generation endpoint.
-async function testQwenImageModel(modelId) {
-  const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
-  const isEditModel = modelId.includes('image-edit');
-
-  let content;
-  if (isEditModel) {
-    let imageUrl;
-    try {
-      imageUrl = await getTestImageDataUrl();
-    } catch (err) {
-      return { success: false, error: err.message, status: 0 };
-    }
-    content = [
-      { image: imageUrl },
-      { text: 'Add a small red star in the top-right corner.' },
-    ];
-  } else {
-    content = [
-      { text: 'A simple red apple on a white table, realistic photography' },
-    ];
-  }
-
-  const payload = {
-    model: modelId,
-    input: {
-      messages: [{ role: 'user', content }],
-    },
-    parameters: {
-      negative_prompt: 'Low resolution, low quality, distorted, blurry',
-      prompt_extend: true,
-      watermark: false,
-      ...(isEditModel ? {} : { size: QWEN_IMAGE_ALLOWED_SIZE }),
-    },
-  };
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-
-    if (response.ok && data.output && data.output.choices) {
-      return {
-        success: true,
-        message: 'Image generated successfully',
-        status: response.status
-      };
-    }
-    return {
-      success: false,
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status
-    };
-  } catch (error) {
-    return { success: false, error: error.message, status: 0 };
-  }
-}
-
-// 3. Vision Models (Wan2.6 — synchronous multimodal-generation)
-async function testWan26Model(modelId) {
-  const url = `${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
-
-  const needsImage = modelId === 'wan2.6-image';
-  let content;
-  if (needsImage) {
-    let imageUrl;
-    try {
-      imageUrl = await getTestImageDataUrl();
-    } catch (err) {
-      return { success: false, error: err.message, status: 0 };
-    }
-    content = [
-      { image: imageUrl },
-      { text: 'Describe this image' },
-    ];
-  } else {
-    content = [
-      { text: 'A simple red apple on a white table, realistic photography' }
-    ];
-  }
-
-  const payload = {
-    model: modelId,
-    input: {
-      messages: [
+      prompt: "A cat running on the grass",
+      media: [
         {
-          role: 'user',
-          content
+          type: "reference_image",  // Use reference_image instead of first_frame
+          url: TEST_FIRST_FRAME_URL
         }
       ]
     },
     parameters: {
-      prompt_extend: true,
-      watermark: false,
-      n: 1,
-      size: '1280*1280'
+      resolution: "720P",
+      duration: 5
     }
   };
 
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
+      headers: aliHeaders({
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      }),
       body: JSON.stringify(payload),
     });
 
     const data = await response.json();
-
-    if (response.ok && data.output && data.output.choices) {
-      return {
-        success: true,
-        message: 'Image generated successfully',
-        status: response.status
-      };
+    if (response.ok && data.output && data.output.task_id) {
+      const result = await pollTask(data.output.task_id, 60, 10000);
+      if (result.success) {
+        return { success: true, message: 'R2V with reference_image', status: response.status };
+      }
+      return { success: false, error: result.error || 'Polling failed', status: response.status };
     }
-    return {
-      success: false,
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status
-    };
+    return { success: false, error: data.error?.message || data.message || 'Unknown error', status: response.status };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
   }
 }
 
-// 4. Vision Models — async fallback (text2image/image-synthesis)
-async function testWan25ModelAsync(modelId) {
-  const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
+// 3. Models that need video input in media
+async function testVideoEditModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      prompt: "Make the scene more colorful and add more lights",
+      media: [
+        {
+          type: "video",
+          url: "https://example.com/sample-video.mp4"  // Would need real video URL
+        }
+      ]
+    },
+    parameters: {
+      resolution: "720P",
+      duration: 5
+    }
+  };
 
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      }),
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+    if (response.ok && data.output && data.output.task_id) {
+      const result = await pollTask(data.output.task_id, 60, 10000);
+      if (result.success) {
+        return { success: true, message: 'Video edit with media', status: response.status };
+      }
+      return { success: false, error: result.error || 'Polling failed', status: response.status };
+    }
+    // Check if it's a field validation error
+    if (data.error?.message?.includes('Field required')) {
+      return { success: false, error: 'Video URL required - provide real video URL', status: response.status };
+    }
+    return { success: false, error: data.error?.message || data.message || 'Unknown error', status: response.status };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 4. Models that need reference_video_urls
+async function testR2VWithVideoModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
+  
+  const payload = {
+    model: modelId,
+    input: {
+      prompt: "A cat running on the grass",
+      reference_video_urls: [TEST_FIRST_FRAME_URL]  // Use reference_video_urls
+    },
+    parameters: {
+      resolution: "720P",
+      duration: 5
+    }
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({
+        'Content-Type': 'application/json',
+        'X-DashScope-Async': 'enable',
+      }),
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+    if (response.ok && data.output && data.output.task_id) {
+      const result = await pollTask(data.output.task_id, 60, 10000);
+      if (result.success) {
+        return { success: true, message: 'R2V with reference_video_urls', status: response.status };
+      }
+      return { success: false, error: result.error || 'Polling failed', status: response.status };
+    }
+    return { success: false, error: data.error?.message || data.message || 'Unknown error', status: response.status };
+  } catch (error) {
+    return { success: false, error: error.message, status: 0 };
+  }
+}
+
+// 5. Async endpoint for T2I models (wan2.5, wan2.1, wan2.2)
+async function testAsyncT2IModel(modelId) {
+  const url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
+  
   const payload = {
     model: modelId,
     input: {
@@ -548,701 +331,122 @@ async function testWan25ModelAsync(modelId) {
     });
 
     const data = await response.json();
-
     if (response.ok && data.output && data.output.task_id) {
       const result = await pollTask(data.output.task_id);
       if (result.success) {
-        return {
-          success: true,
-          message: 'Image generated successfully (async)',
-          status: response.status
-        };
+        return { success: true, message: 'Image via async endpoint', status: response.status };
       }
-      return {
-        success: false,
-        error: `[async] ${result.error || 'Polling failed'}`,
-        status: response.status
-      };
+      return { success: false, error: result.error || 'Polling failed', status: response.status };
     }
-    return {
-      success: false,
-      error: `[async] ${data.error?.message || data.message || 'Unknown error'}`,
-      status: response.status
-    };
-  } catch (error) {
-    return { success: false, error: `[async] ${error.message}`, status: 0 };
-  }
-}
-
-function looksLikeWrongEndpoint(testResult) {
-  if (!testResult || testResult.success) return false;
-  const err = (testResult.error || '').toLowerCase();
-  return (
-    testResult.status === 404 ||
-    err.includes('not supported') ||
-    err.includes('invalid model') ||
-    err.includes('model not exist') ||
-    err.includes('unsupported model')
-  );
-}
-
-// 5. Vision Models — router
-async function testVisionModel(modelId) {
-  if (modelId.startsWith('qwen-image')) {
-    return await testQwenImageModel(modelId);
-  }
-
-  if (modelId.startsWith('wan2.6')) {
-    return await testWan26Model(modelId);
-  }
-
-  const syncResult = await testQwenImageModel(modelId);
-  if (syncResult.success) return syncResult;
-
-  if (looksLikeWrongEndpoint(syncResult)) {
-    const asyncResult = await testWan25ModelAsync(modelId);
-    if (asyncResult.success) return asyncResult;
-    return {
-      success: false,
-      error: `[sync] ${syncResult.error} | [async] ${asyncResult.error}`,
-      status: syncResult.status,
-    };
-  }
-
-  return syncResult;
-}
-
-// 6. Video Models (Wan & HappyHorse)
-async function testVideoModel(modelId) {
-  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
-
-  let payload;
-
-  // HappyHorse 1.1 T2V
-  if (modelId === 'happyhorse-1.1-t2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A miniature city built from cardboard and bottle caps comes to life at night. A cardboard train slowly passes through, with small lights dotting the scene and illuminating the way ahead."
-      },
-      parameters: {
-        resolution: "720P",
-        ratio: "16:9",
-        duration: 5
-      }
-    };
-  }
-  // HappyHorse 1.1 I2V
-  else if (modelId === 'happyhorse-1.1-i2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A cat running on the grass",
-        media: [
-          {
-            type: "first_frame",
-            url: TEST_FIRST_FRAME_URL
-          }
-        ]
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5
-      }
-    };
-  }
-  // HappyHorse 1.0 T2V
-  else if (modelId === 'happyhorse-1.0-t2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A miniature city built from cardboard and bottle caps comes to life at night."
-      },
-      parameters: {
-        resolution: "720P",
-        ratio: "16:9",
-        duration: 5
-      }
-    };
-  }
-  // HappyHorse 1.0 I2V
-  else if (modelId === 'happyhorse-1.0-i2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A cat running on the grass",
-        media: [
-          {
-            type: "first_frame",
-            url: TEST_FIRST_FRAME_URL
-          }
-        ]
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5
-      }
-    };
-  }
-  // HappyHorse 1.0 R2V
-  else if (modelId === 'happyhorse-1.0-r2v' || modelId === 'happyhorse-1.1-r2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A cat running on the grass",
-        media: [
-          {
-            type: "first_frame",
-            url: TEST_FIRST_FRAME_URL
-          }
-        ]
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5
-      }
-    };
-  }
-  // Wan2.7 I2V with first_frame + driving_audio
-  else if (modelId === 'wan2.7-i2v-2026-04-25' || modelId === 'wan2.7-i2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A scene of urban fantasy art. A dynamic graffiti art character. A boy made of spray paint comes to life on a concrete wall.",
-        media: [
-          {
-            type: "first_frame",
-            url: "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/wpimhv/rap.png"
-          },
-          {
-            type: "driving_audio",
-            url: "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/ozwpvi/rap.mp3"
-          }
-        ]
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 10,
-        prompt_extend: true,
-        watermark: true
-      }
-    };
-  }
-  // Wan2.7 T2V
-  else if (modelId === 'wan2.7-t2v' || modelId === 'wan2.7-t2v-2026-04-25') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A serene beach scene at sunset with gentle waves, warm golden light."
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5,
-        prompt_extend: true,
-        watermark: false
-      }
-    };
-  }
-  // Wan2.6 T2V
-  else if (modelId === 'wan2.6-t2v') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A serene beach scene at sunset with gentle waves, warm golden light."
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5,
-        prompt_extend: true,
-        watermark: false
-      }
-    };
-  }
-  // Wan2.6 I2V
-  else if (modelId === 'wan2.6-i2v' || modelId === 'wan2.6-i2v-flash') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A cat running on the grass",
-        media: [
-          {
-            type: "first_frame",
-            url: TEST_FIRST_FRAME_URL
-          }
-        ]
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5
-      }
-    };
-  }
-  // Wan2.5 T2V
-  else if (modelId === 'wan2.5-t2v-preview') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A serene beach scene at sunset with gentle waves, warm golden light."
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5,
-        prompt_extend: true,
-        watermark: false
-      }
-    };
-  }
-  // Wan2.5 I2V
-  else if (modelId === 'wan2.5-i2v-preview') {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A cat running on the grass",
-        media: [
-          {
-            type: "first_frame",
-            url: TEST_FIRST_FRAME_URL
-          }
-        ]
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5
-      }
-    };
-  }
-  // Wan2.1/2.2 models - generic
-  else {
-    payload = {
-      model: modelId,
-      input: {
-        prompt: "A simple scene: a red ball bouncing on a wooden floor, slow motion"
-      },
-      parameters: {
-        resolution: "720P",
-        duration: 5
-      }
-    };
-    
-    if (modelId.startsWith('happyhorse')) {
-      payload.parameters.ratio = '16:9';
-    }
-    if (modelId.startsWith('wan')) {
-      payload.parameters.prompt_extend = true;
-      payload.parameters.watermark = false;
-    }
-  }
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: aliHeaders({
-        'Content-Type': 'application/json',
-        'X-DashScope-Async': 'enable',
-      }),
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-
-    if (response.ok && data.output && data.output.task_id) {
-      const result = await pollTask(data.output.task_id, 60, 10000);
-      if (result.success) {
-        return {
-          success: true,
-          message: 'Video generated successfully',
-          status: response.status
-        };
-      }
-      return {
-        success: false,
-        error: result.error || 'Polling failed',
-        status: response.status
-      };
-    }
-    return {
-      success: false,
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status
-    };
+    return { success: false, error: data.error?.message || data.message || 'Unknown error', status: response.status };
   } catch (error) {
     return { success: false, error: error.message, status: 0 };
-  }
-}
-
-// 7. Multi-modal Models
-async function testMultimodalModel(modelId) {
-  if (modelId.includes('realtime')) {
-    return {
-      success: false,
-      error: 'WebSocket required - not tested via HTTP',
-      status: 0
-    };
-  }
-
-  const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
-
-  const payload = {
-    model: modelId,
-    messages: [{ role: 'user', content: 'Say "Hello" in one word.' }],
-    max_tokens: 10,
-  };
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-
-    if (response.ok && data.choices && data.choices.length > 0) {
-      return {
-        success: true,
-        message: data.choices[0].message?.content?.substring(0, 50) || 'OK',
-        status: response.status
-      };
-    }
-    return {
-      success: false,
-      error: data.error?.message || data.message || 'Unknown error',
-      status: response.status
-    };
-  } catch (error) {
-    return { success: false, error: error.message, status: 0 };
-  }
-}
-
-// 8. Audio Models
-async function testAudioModel(modelId) {
-  if (modelId === 'fun-music-v1') {
-    const url = `https://dashscope.aliyuncs.com/api/v1/services/audio/music/generation`;
-    
-    const payload = {
-      model: modelId,
-      input: {
-        prompt: 'Fresh summer folk song, acoustic guitar and harmonica accompaniment, upbeat tempo, suitable as background music for travel vlogs',
-        gender: 'female'
-      }
-    };
-
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: aliHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        return {
-          success: true,
-          message: 'Music generation request accepted',
-          status: response.status
-        };
-      }
-      return {
-        success: false,
-        error: data.error?.message || data.message || 'Unknown error',
-        status: response.status
-      };
-    } catch (error) {
-      return { success: false, error: error.message, status: 0 };
-    }
-  }
-
-  if (modelId.includes('asr') || modelId.includes('fun-asr')) {
-    return {
-      success: false,
-      error: 'File upload required - not tested',
-      status: 0
-    };
-  }
-
-  if (modelId.includes('tts') || modelId.includes('cosyvoice')) {
-    return {
-      success: false,
-      error: 'TTS requires audio output - not tested',
-      status: 0
-    };
-  }
-
-  if (modelId.includes('realtime') || modelId.includes('livetranslate')) {
-    return {
-      success: false,
-      error: 'WebSocket required - not tested via HTTP',
-      status: 0
-    };
-  }
-
-  return { success: false, error: 'Unknown audio model type', status: 0 };
-}
-
-// 9. Embedding / Rerank Models
-async function testEmbeddingModel(modelId) {
-  const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
-
-  const payload = {
-    model: modelId,
-    input: 'Hello world, this is a test.',
-  };
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-
-    if (response.ok && data.data && data.data.length > 0) {
-      return {
-        success: true,
-        message: `Embedding vector length: ${data.data[0].embedding.length}`,
-        status: response.status
-      };
-    }
-
-    const errMsg = data.error?.message || data.message || 'Unknown error';
-
-    if (response.status === 404 || /unsupported model/i.test(errMsg)) {
-      return await testNativeEmbeddingOrRerank(modelId);
-    }
-
-    return { success: false, error: errMsg, status: response.status };
-  } catch (error) {
-    return { success: false, error: error.message, status: 0 };
-  }
-}
-
-async function testNativeEmbeddingOrRerank(modelId) {
-  if (modelId.includes('rerank')) {
-    const url = `${BASE_URL}/api/v1/services/rerank/text-rerank/text-rerank`;
-    const payload = {
-      model: modelId,
-      input: {
-        query: 'What is the capital of France?',
-        documents: [
-          'Paris is the capital of France.',
-          'Berlin is the capital of Germany.',
-        ],
-      },
-      parameters: { return_documents: false, top_n: 2 },
-    };
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: aliHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-      if (response.ok && data.output?.results) {
-        return {
-          success: true,
-          message: `[native rerank] ${data.output.results.length} results`,
-          status: response.status,
-        };
-      }
-      return {
-        success: false,
-        error: `[native rerank] ${data.message || data.code || 'Unknown error'}`,
-        status: response.status,
-      };
-    } catch (error) {
-      return { success: false, error: `[native rerank] ${error.message}`, status: 0 };
-    }
-  }
-
-  // tongyi-embedding-vision-*
-  const url = `${BASE_URL}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding`;
-  let imageUrl;
-  try {
-    imageUrl = await getTestImageDataUrl();
-  } catch (err) {
-    return { success: false, error: err.message, status: 0 };
-  }
-  const payload = {
-    model: modelId,
-    input: [{ image: imageUrl }],
-  };
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: aliHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json();
-    if (response.ok && data.output) {
-      return {
-        success: true,
-        message: '[native multimodal embedding] OK',
-        status: response.status,
-      };
-    }
-    return {
-      success: false,
-      error: `[native multimodal embedding] ${data.message || data.code || 'Unknown error'}`,
-      status: response.status,
-    };
-  } catch (error) {
-    return { success: false, error: `[native multimodal embedding] ${error.message}`, status: 0 };
   }
 }
 
 // ── Model Router ──────────────────────────────────────────────────────────
 
-async function testModel(modelId, category) {
-  const isVideoModel = modelId.includes('video') || 
-                       modelId.includes('t2v') || 
-                       modelId.includes('i2v') || 
-                       modelId.includes('r2v') ||
-                       modelId.startsWith('happyhorse') ||
-                       modelId.includes('animate');
+async function testModel(modelId) {
+  // Models that need img_url instead of media
+  if (['wan2.6-i2v', 'wan2.6-i2v-flash', 'wan2.5-i2v-preview', 
+       'wan2.1-i2v-turbo', 'wan2.1-i2v-plus', 'wan2.2-i2v-plus', 
+       'wan2.2-i2v-flash'].includes(modelId)) {
+    return await testImageToVideoModel(modelId);
+  }
   
-  if (isVideoModel && category === 'vision') {
-    return await testVideoModel(modelId);
+  // Models that need reference_image type
+  if (['happyhorse-1.0-r2v', 'happyhorse-1.1-r2v'].includes(modelId)) {
+    return await testR2VModel(modelId);
   }
-
-  switch (category) {
-    case 'llm':
-      return await testLLMModel(modelId);
-    case 'vision':
-      return await testVisionModel(modelId);
-    case 'multimodal':
-      return await testMultimodalModel(modelId);
-    case 'audio':
-      return await testAudioModel(modelId);
-    case 'embedding':
-      return await testEmbeddingModel(modelId);
-    default:
-      return { success: false, error: 'Unknown category', status: 0 };
+  
+  // Models that need video media
+  if (['wan2.7-videoedit', 'happyhorse-1.0-video-edit'].includes(modelId)) {
+    return await testVideoEditModel(modelId);
   }
+  
+  // Models that need reference_video_urls
+  if (['wan2.6-r2v', 'wan2.6-r2v-flash'].includes(modelId)) {
+    return await testR2VWithVideoModel(modelId);
+  }
+  
+  // Models that need reference_image (R2V)
+  if (['wan2.7-r2v'].includes(modelId)) {
+    return await testR2VModel(modelId);
+  }
+  
+  // Async T2I models
+  if (['wan2.5-t2i-preview', 'wan2.1-t2i-turbo', 'wan2.2-t2i-flash',
+       'wan2.2-t2i-plus', 'wan2.1-t2i-plus', 'wan2.5-i2i-preview'].includes(modelId)) {
+    return await testAsyncT2IModel(modelId);
+  }
+  
+  return { success: false, error: 'Unknown fixable model', status: 0 };
 }
 
 // ── Main Test Runner ──────────────────────────────────────────────────────
 
 async function runTests() {
-  console.log('\n🚀 Testing Previously Failed Models - Singapore Region (v4)\n');
+  console.log('\n🔧 Testing Fixable Models - Parameter Adjustments\n');
   console.log('='.repeat(80));
   console.log(`📍 Workspace: ${WORKSPACE_ID}`);
   console.log(`🔗 Base URL: ${BASE_URL}`);
-  console.log(`🖼️  Test image: ${imagePath || PUBLIC_IMAGE_URL}`);
   console.log('='.repeat(80));
 
-  const results = {
-    working: [],
-    failed: [],
-    total: 0,
-    tested: 0,
-    llm: { working: [], failed: [] },
-    vision: { working: [], failed: [] },
-    multimodal: { working: [], failed: [] },
-    audio: { working: [], failed: [] },
-    embedding: { working: [], failed: [] },
-  };
-
-  if (!API_KEY || API_KEY.includes('yyyyyy')) {
-    console.log('❌ API key not configured. Please set ALIBABA_API_KEY_SINGAPORE.');
-    return;
-  }
-
+  const results = { working: [], failed: [] };
   const allModels = [
-    ...FAILED_MODELS.llm.map(m => ({ id: m, category: 'llm' })),
-    ...FAILED_MODELS.vision.map(m => ({ id: m, category: 'vision' })),
-    ...FAILED_MODELS.multimodal.map(m => ({ id: m, category: 'multimodal' })),
-    ...FAILED_MODELS.audio.map(m => ({ id: m, category: 'audio' })),
-    ...FAILED_MODELS.embedding.map(m => ({ id: m, category: 'embedding' })),
+    ...FIXABLE_MODELS.vision.map(m => ({ id: m })),
+    ...FIXABLE_MODELS.async.map(m => ({ id: m })),
+    ...FIXABLE_MODELS.unsupported.map(m => ({ id: m })),
   ];
 
-  results.total = allModels.length;
   let testCount = 0;
-
   for (const model of allModels) {
     testCount++;
     const modelId = model.id;
-    const category = model.category;
-    const categoryResults = results[category];
-
     process.stdout.write(`  [${testCount}/${allModels.length}] Testing: ${modelId}... `);
 
-    const testResult = await testModel(modelId, category);
-    results.tested++;
-
-    if (testResult.success) {
-      console.log(`✅ WORKING - ${testResult.message}`);
-      results.working.push({ id: modelId, category, message: testResult.message });
-      categoryResults.working.push({ id: modelId, message: testResult.message });
+    const result = await testModel(modelId);
+    if (result.success) {
+      console.log(`✅ WORKING - ${result.message}`);
+      results.working.push({ id: modelId, message: result.message });
     } else {
-      console.log(`❌ FAILED - ${testResult.error} (Status: ${testResult.status})`);
-      results.failed.push({ id: modelId, category, error: testResult.error, status: testResult.status });
-      categoryResults.failed.push({ id: modelId, error: testResult.error, status: testResult.status });
+      console.log(`❌ FAILED - ${result.error} (Status: ${result.status})`);
+      results.failed.push({ id: modelId, error: result.error, status: result.status });
     }
   }
 
   console.log('\n' + '='.repeat(80));
-  console.log(`📊 FAILED MODELS RETEST SUMMARY (v4)`);
+  console.log('📊 FIXABLE MODELS TEST SUMMARY');
   console.log('='.repeat(80));
-  console.log(`   Total Models Retested: ${results.total}`);
-  console.log(`   ✅ Now Working: ${results.working.length}`);
-  console.log(`   ❌ Still Failed: ${results.failed.length}`);
-  console.log(`   Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%`);
+  console.log(`   Total Tested: ${allModels.length}`);
+  console.log(`   ✅ Working: ${results.working.length}`);
+  console.log(`   ❌ Failed: ${results.failed.length}`);
+  console.log(`   Success Rate: ${((results.working.length / allModels.length) * 100).toFixed(1)}%`);
 
+  // Generate report
   let report = '';
   report += '='.repeat(80) + '\n';
-  report += 'FAILED MODELS RETEST REPORT (v4)\n';
+  report += 'FIXABLE MODELS TEST REPORT\n';
   report += `Generated: ${new Date().toISOString()}\n`;
-  report += `Workspace: ${WORKSPACE_ID}\n`;
-  report += `Test image: ${imagePath || PUBLIC_IMAGE_URL}\n`;
   report += '='.repeat(80) + '\n\n';
 
-  report += '📊 SUMMARY\n';
+  report += '✅ WORKING MODELS\n';
   report += '-'.repeat(40) + '\n';
-  report += `  Total Models Retested: ${results.total}\n`;
-  report += `  ✅ Now Working: ${results.working.length}\n`;
-  report += `  ❌ Still Failed: ${results.failed.length}\n`;
-  report += `  Success Rate: ${((results.working.length / results.tested) * 100).toFixed(1)}%\n`;
+  if (results.working.length === 0) report += '  (none)\n';
+  else for (const m of results.working) report += `    ✅ ${m.id} - ${m.message}\n`;
 
-  report += '\n\n✅ NEWLY WORKING MODELS\n';
+  report += '\n❌ FAILED MODELS\n';
   report += '-'.repeat(40) + '\n';
-  if (results.working.length === 0) {
-    report += '  (none - all models still failing)\n';
-  } else {
-    for (const m of results.working) {
-      report += `    ✅ ${m.id} (${m.category}) - ${m.message}\n`;
-    }
-  }
+  if (results.failed.length === 0) report += '  (none - all working!)\n';
+  else for (const m of results.failed) report += `    ❌ ${m.id} - ${m.error}\n`;
 
-  report += '\n\n❌ STILL FAILED MODELS\n';
-  report += '-'.repeat(40) + '\n';
-  if (results.failed.length === 0) {
-    report += '  (none - all models now working!)\n';
-  } else {
-    for (const m of results.failed) {
-      report += `    ❌ ${m.id} (${m.category}) - ${m.error}\n`;
-    }
-  }
-
-  report += '\n' + '='.repeat(80) + '\n';
-  report += 'END OF REPORT\n';
-  report += '='.repeat(80) + '\n';
-
-  fs.writeFileSync('test-report-failed-retest-v4.txt', report);
-  console.log('\n📄 Report saved to test-report-failed-retest-v4.txt');
-
-  return results;
+  fs.writeFileSync('test-report-fixable.txt', report);
+  console.log('\n📄 Report saved to test-report-fixable.txt');
 }
 
-// ── Run Tests ────────────────────────────────────────────────────────────
-
-const totalModels = Object.values(FAILED_MODELS).reduce((acc, arr) => acc + arr.length, 0);
-
-console.log('\n🔍 Retesting Previously Failed Models (v4)\n');
+console.log('\n🔧 Testing Fixable Models Only\n');
 console.log(`   API Key: ${API_KEY.includes('yyyyyy') ? '❌ Not set' : '✅ Set'}`);
-console.log(`   Workspace: ${WORKSPACE_ID}`);
-console.log(`   Models to retest: ${totalModels}`);
+console.log(`   Models to test: ${Object.values(FIXABLE_MODELS).reduce((acc, arr) => acc + arr.length, 0)}`);
 console.log('\n');
 
 runTests().catch(console.error);
