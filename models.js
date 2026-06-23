@@ -520,33 +520,6 @@ export const MODELS = [
     freeQuota: true,
     freeQuotaDetail: "Free quota available in Singapore region for new users (check console)",
   },
-
-  // ── Embeddings ────────────────────────────────────────────────────────────
-  {
-    id: "text-embedding-v4",
-    name: "Text-Embedding-V4",
-    category: "embedding",
-    apiType: "embedding",
-    description:
-      "Highest-performing text embedding model; supports task instructions, sparse vectors, and configurable output dimensions.",
-    contextWindow: 8192,
-    maxOutput: null,
-    freeQuota: false,
-    freeQuotaDetail:
-      "No confirmed new-user free quota as of last check — verify in console under Free Quota page",
-  },
-  {
-    id: "text-embedding-v3",
-    name: "Text-Embedding-V3",
-    category: "embedding",
-    apiType: "embedding",
-    description: "Previous-generation general-purpose text embedding model.",
-    contextWindow: 8192,
-    maxOutput: null,
-    freeQuota: false,
-    freeQuotaDetail:
-      "No confirmed new-user free quota as of last check — verify in console under Free Quota page",
-  },
 ];
 
 /**
