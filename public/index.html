@@ -706,10 +706,10 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
           <div class="card-icon">🎵</div>
           <span class="card-badge" style="background:var(--blue2);color:var(--blue);border-color:rgba(77,142,255,.2)">Audio</span>
         </div>
-        <h3>Audio · TTS / STT / Song</h3>
-        <p>Text-to-speech, speech-to-text, and music generation with CosyVoice, Whisper, and MusicGen models.</p>
+        <h3>Audio · TTS / STT</h3>
+        <p>Text-to-speech and speech-to-text powered by Cloudflare Workers AI with Deepgram Aura and OpenAI Whisper models.</p>
         <div class="card-footer">
-          <span class="model-count">12 models</span>
+          <span class="model-count">4 models</span>
           <span class="card-arrow" style="color:var(--blue)">→</span>
         </div>
       </div>
@@ -982,13 +982,12 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
       <a onclick="navigate('home')">Home</a><span>›</span>
       <span style="color:var(--text2)">Audio</span>
     </div>
-    <h1 class="page-h1">🎵 Audio · TTS / STT / Song</h1>
-    <p class="page-sub">Text-to-speech, speech-to-text, and music generation. Select a provider tab then pick a model.</p>
+    <h1 class="page-h1">🎵 Audio · TTS / STT</h1>
+    <p class="page-sub">Text-to-speech and speech-to-text powered by Cloudflare Workers AI. Select a provider tab then pick a model.</p>
 
     <div class="provider-tabs" id="audioProviderTabs">
       <button class="provider-tab active" data-provider="tts" onclick="setAudioProvider('tts')">TTS</button>
       <button class="provider-tab" data-provider="stt" onclick="setAudioProvider('stt')">STT</button>
-      <button class="provider-tab" data-provider="song" onclick="setAudioProvider('song')">Song</button>
     </div>
 
     <div class="model-selector-row">
@@ -1004,12 +1003,8 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
           <textarea class="ctrl-textarea" id="audioText" placeholder="Enter text for TTS…">Welcome to SanjayAIHub! This is a text-to-speech demonstration.</textarea>
         </div>
         <div id="audioUploadArea" style="display:none">
-          <label class="ctrl-label">Audio File URL (for STT)</label>
-          <input type="text" id="audioUrl" placeholder="https://…/audio.mp3" style="width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:8px 12px;border-radius:var(--r2);font-size:13px;outline:none;font-family:var(--body)"/>
-        </div>
-        <div id="audioPromptArea" style="display:none">
-          <label class="ctrl-label">Prompt (for song generation)</label>
-          <textarea class="ctrl-textarea" id="audioPrompt" placeholder="Describe the song you want to create…" style="min-height:60px">A cheerful upbeat pop song with piano and strings</textarea>
+          <label class="ctrl-label">Upload Audio File (for STT)</label>
+          <input type="file" id="audioFileInput" accept="audio/*" style="width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:8px 12px;border-radius:var(--r2);font-size:13px;outline:none;font-family:var(--body)"/>
         </div>
         <div class="ctrl-row">
           <div>
@@ -1191,24 +1186,15 @@ const AUDIO_PROVIDERS = {
   tts: {
     label: 'Text-to-Speech',
     groups: {
-      'CosyVoice': ['cosyvoice-v1','cosyvoice-30b-sft','cosyvoice-30b-instruct'],
-      'Sambert': ['sambert-zh-v1','sambert-en-v1'],
+      'Cloudflare': ['@cf/deepgram/aura-1','@cf/deepgram/aura-2-en'],
     }
   },
   stt: {
     label: 'Speech-to-Text',
     groups: {
-      'Whisper': ['whisper-v3','whisper-v3-turbo','whisper-v2'],
-      'Paraformer': ['paraformer-zh-v2','paraformer-en-v2'],
+      'Cloudflare': ['@cf/openai/whisper','@cf/openai/whisper-large-v3'],
     }
   },
-  song: {
-    label: 'Song Generation',
-    groups: {
-      'MusicGen': ['musicgen-large','musicgen-medium','musicgen-small'],
-      'Riffusion': ['riffusion-v1'],
-    }
-  }
 };
 
 // ASYNC models that need polling
@@ -1530,13 +1516,11 @@ function setAudioProvider(p) {
   // Show/hide input areas based on provider
   document.getElementById('audioTextInputArea').style.display = (p === 'tts') ? 'block' : 'none';
   document.getElementById('audioUploadArea').style.display = (p === 'stt') ? 'block' : 'none';
-  document.getElementById('audioPromptArea').style.display = (p === 'song') ? 'block' : 'none';
   
   // Update button text
   const btn = document.getElementById('audioGenBtn');
   if (p === 'tts') btn.innerHTML = '🎵 Generate Speech';
   else if (p === 'stt') btn.innerHTML = '🎤 Transcribe Audio';
-  else if (p === 'song') btn.innerHTML = '🎶 Generate Song';
 }
 
 function onAudioModelChange() {
@@ -1561,43 +1545,68 @@ async function generateAudio() {
     payload.text = text;
     payload.voice = voice;
     payload.speed = parseFloat(speed);
-  } else if (provider === 'stt') {
-    const audioUrl = document.getElementById('audioUrl').value.trim();
-    if (!audioUrl) return;
-    payload.audio_url = audioUrl;
-  } else if (provider === 'song') {
-    const prompt = document.getElementById('audioPrompt').value.trim();
-    if (!prompt) return;
-    payload.prompt = prompt;
-  }
-  
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Processing…';
-  out.innerHTML = '<div style="font-size:36px;display:block;margin-bottom:10px;opacity:.3">⏳</div><div>Processing audio request…</div>';
-  
-  try {
-    const res = await fetch('/api/audio/generate', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(payload)
-    });
     
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Generating…';
+    out.innerHTML = '<div style="font-size:36px;display:block;margin-bottom:10px;opacity:.3">⏳</div><div>Generating speech…</div>';
     
-    if (data.audio_url || data.url) {
-      const audioUrl = data.audio_url || data.url;
+    try {
+      const res = await fetch('/cloudflare/tts', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+      
+      const audioBlob = await res.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
       out.innerHTML = `<audio controls src="${audioUrl}" style="width:100%"></audio>`;
-    } else if (data.text && provider === 'stt') {
-      out.innerHTML = `<div style="text-align:left;padding:20px"><strong>Transcription:</strong><br><br>${data.text}</div>`;
-    } else {
-      out.innerHTML = '<div style="color:var(--red)">No audio URL in response</div>';
+    } catch (err) {
+      out.innerHTML = `<div style="color:var(--red)">Error: ${err.message}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '🎵 Generate Speech';
     }
-  } catch (err) {
-    out.innerHTML = `<div style="color:var(--red)">Error: ${err.message}</div>`;
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = provider === 'tts' ? '🎵 Generate Speech' : provider === 'stt' ? '🎤 Transcribe Audio' : '🎶 Generate Song';
+    
+  } else if (provider === 'stt') {
+    const fileInput = document.getElementById('audioFileInput');
+    const file = fileInput.files[0];
+    if (!file) {
+      out.innerHTML = '<div style="color:var(--red)">Please select an audio file</div>';
+      return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Transcribing…';
+    out.innerHTML = '<div style="font-size:36px;display:block;margin-bottom:10px;opacity:.3">⏳</div><div>Transcribing audio…</div>';
+    
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('model', model);
+      
+      const res = await fetch('/cloudflare/stt', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+      
+      const data = await res.json();
+      out.innerHTML = `<div style="text-align:left;padding:20px"><strong>Transcription:</strong><br><br>${data.text || 'No transcription returned'}</div>`;
+    } catch (err) {
+      out.innerHTML = `<div style="color:var(--red)">Error: ${err.message}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '🎤 Transcribe Audio';
+    }
   }
 }
 
