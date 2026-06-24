@@ -399,6 +399,17 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
 .chat-empty .icon{font-size:36px;opacity:.4}
 .chat-input-area{border-top:1px solid var(--border);padding:14px 16px;background:var(--surface2)}
 .chat-input-row{display:flex;gap:10px;align-items:flex-end}
+.chat-file-picker-wrap{display:flex;flex-direction:column;gap:6px;align-items:center}
+.chat-file-btn{
+  background:var(--surface3);border:1px dashed var(--border2);
+  color:var(--text2);width:44px;height:44px;border-radius:var(--r2);
+  cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;flex-shrink:0;
+}
+.chat-file-btn:hover{border-color:var(--jade);color:var(--jade);background:var(--jade3)}
+.chat-file-btn.active{border-color:var(--jade);color:var(--jade);background:var(--jade3)}
+.chat-file-info{font-family:var(--mono);font-size:9px;color:var(--text3);text-align:center;max-width:80px;line-height:1.2}
+.chat-file-name{font-family:var(--mono);font-size:10px;color:var(--jade);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-textarea{
   flex:1;background:var(--surface3);border:1px solid var(--border2);
   color:var(--text);font-family:var(--body);font-size:13px;
@@ -802,6 +813,11 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
       </div>
       <div class="chat-input-area">
         <div class="chat-input-row">
+          <div class="chat-file-picker-wrap">
+            <input type="file" id="chatFileInput" style="display:none" accept="" onchange="onChatFileSelected()"/>
+            <button class="chat-file-btn" id="chatFileBtn" onclick="document.getElementById('chatFileInput').click()" title="Attach file">📎</button>
+            <span class="chat-file-name" id="chatFileName"></span>
+          </div>
           <textarea class="chat-textarea" id="chatInput" rows="2" placeholder="Type your message… (Enter to send, Shift+Enter for newline)"></textarea>
           <button class="chat-send-btn" id="chatSendBtn" onclick="sendChat()">Send ➤</button>
         </div>
@@ -1080,6 +1096,10 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
 <!-- ════════════════════════════════════════════════════════════════════════ -->
 <!-- SCRIPT                                                                   -->
 <!-- ════════════════════════════════════════════════════════════════════════ -->
+<script type="module">
+import { getModelFileSupport } from './models.js';
+window.getModelFileSupport = getModelFileSupport;
+</script>
 <script>
 // ── Model data ──────────────────────────────────────────────────────────────
 const CHAT_PROVIDERS = {
@@ -1207,6 +1227,7 @@ const state = {
   chatModel: 'qwen3-max',
   chatHistory: [],
   chatStreaming: false,
+  chatFile: null,
   imageProvider: 'wan-t2i',
   imageModel: 'wan2.7-image-pro',
   videoProvider: 't2v',
@@ -1290,6 +1311,46 @@ function setChatProvider(p) {
 function onChatModelChange() {
   state.chatModel = document.getElementById('chatModelSelect').value;
   updateChatIndicator();
+  updateChatFilePicker();
+}
+
+function updateChatFilePicker() {
+  const fileInput = document.getElementById('chatFileInput');
+  const fileBtn = document.getElementById('chatFileBtn');
+  const fileInfo = document.getElementById('chatFileName');
+  const support = getModelFileSupport(state.chatModel);
+  
+  if (support) {
+    fileBtn.style.display = 'flex';
+    const acceptAttr = support.type.includes('image') ? 'image/*' : 
+                       support.type.includes('audio') ? 'audio/*' : 
+                       support.type.includes('video') ? 'video/*' : '';
+    fileInput.setAttribute('accept', acceptAttr);
+    fileInfo.textContent = support.type.toUpperCase();
+    fileInfo.style.display = 'block';
+  } else {
+    fileBtn.style.display = 'none';
+    fileInfo.style.display = 'none';
+    fileInput.value = '';
+    state.chatFile = null;
+  }
+}
+
+function onChatFileSelected() {
+  const fileInput = document.getElementById('chatFileInput');
+  const fileName = document.getElementById('chatFileName');
+  const fileBtn = document.getElementById('chatFileBtn');
+  const file = fileInput.files[0];
+  
+  if (file) {
+    state.chatFile = file;
+    fileName.textContent = file.name.length > 15 ? file.name.substring(0, 12) + '...' : file.name;
+    fileBtn.classList.add('active');
+  } else {
+    state.chatFile = null;
+    fileName.textContent = '';
+    fileBtn.classList.remove('active');
+  }
 }
 
 function updateChatIndicator() {
