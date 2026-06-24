@@ -1,6 +1,15 @@
 import express from "express";
 import cors from "cors";
 import { getAllModels, getModelById, getBaseUrl, getWorkspaceId } from "./models.js";
+import { 
+  isCloudflareConfigured, 
+  getCloudflareBaseUrl, 
+  getCloudflareHeaders,
+  CLOUDFLARE_ACCOUNT_ID,
+  CLOUDFLARE_API_TOKEN,
+  getAllCloudflareModels,
+  getCloudflareModelById
+} from "./cloudflare.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import fetch from "node-fetch";
@@ -144,6 +153,31 @@ app.get("/models/:id", (req, res) => {
     });
   }
   res.json({ region: "Singapore", ...model });
+});
+
+// ── Cloudflare Models ───────────────────────────────────────────────────────
+app.get("/cloudflare/models", (req, res) => {
+  const { category } = req.query;
+  let models = getAllCloudflareModels();
+  if (category) {
+    models = models.filter((m) => m.category === category);
+  }
+  res.json({
+    provider: "Cloudflare",
+    configured: isCloudflareConfigured(),
+    total: models.length,
+    models,
+  });
+});
+
+app.get("/cloudflare/models/:id", (req, res) => {
+  const model = getCloudflareModelById(req.params.id);
+  if (!model) {
+    return res.status(404).json({ 
+      error: `Cloudflare model '${req.params.id}' not found` 
+    });
+  }
+  res.json({ provider: "Cloudflare", configured: isCloudflareConfigured(), ...model });
 });
 
 // ── Usage ───────────────────────────────────────────────────────────────────
@@ -529,6 +563,102 @@ app.get("/v1/images/task/:taskId", async (req, res) => {
     res.json({ status: status || 'PENDING', ...data });
   } catch (err) {
     console.error("❌ poll error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ── Cloudflare STT / TTS ────────────────────────────────────────────────────
+app.post("/cloudflare/stt", upload.single("file"), async (req, res) => {
+  if (!isCloudflareConfigured()) {
+    return res.status(500).json({ error: "Cloudflare credentials not configured" });
+  }
+
+  const { model } = req.body;
+  const file = req.file;
+
+  if (!file) {
+    return res.status(400).json({ error: "Audio file is required" });
+  }
+
+  const modelId = model || '@cf/openai/whisper';
+  const endpoint = `${getCloudflareBaseUrl()}/run/${modelId}`;
+
+  try {
+    const formData = new FormData();
+    formData.append('file', file.buffer, {
+      filename: file.originalname || 'audio.mp3',
+      contentType: file.mimetype || 'audio/mpeg',
+    });
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: getCloudflareHeaders(),
+      body: formData,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`❌ Cloudflare STT ${response.status}:`, data);
+      return res.status(response.status).json(data);
+    }
+
+    const transcription = data.result?.text || data.result?.transcript || data.result;
+    res.json({ 
+      success: true,
+      text: typeof transcription === 'string' ? transcription : JSON.stringify(transcription),
+      model: modelId,
+    });
+  } catch (err) {
+    console.error("❌ Cloudflare STT error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+app.post("/cloudflare/tts", async (req, res) => {
+  if (!isCloudflareConfigured()) {
+    return res.status(500).json({ error: "Cloudflare credentials not configured" });
+  }
+
+  const { model, text, voice, speed } = req.body;
+
+  if (!text) {
+    return res.status(400).json({ error: "Text is required" });
+  }
+
+  const modelId = model || '@cf/deepgram/aura-1';
+  const endpoint = `${getCloudflareBaseUrl()}/run/${modelId}`;
+
+  try {
+    const payload = { text };
+    if (voice) payload.voice = voice;
+    if (speed) payload.speed = parseFloat(speed);
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        ...getCloudflareHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`❌ Cloudflare TTS ${response.status}:`, errorText);
+      return res.status(response.status).json({ error: errorText });
+    }
+
+    const audioBuffer = await response.arrayBuffer();
+    
+    if (audioBuffer.byteLength === 0) {
+      return res.status(502).json({ error: "Received empty audio data" });
+    }
+
+    res.set('Content-Type', 'audio/mpeg');
+    res.send(Buffer.from(audioBuffer));
+  } catch (err) {
+    console.error("❌ Cloudflare TTS error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
 });
