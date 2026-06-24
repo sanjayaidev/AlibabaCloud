@@ -1,1 +1,7 @@
-Nothing needs to be added to the .gitignore file based on the provided changes. The listed files (`cloudflare.js`, `index.js`, `public/index.html`) are all source code files and do not require ignoring.
+```
+# Dependencies
+node_modules/
+
+# Package lock files
+package-lock.json
+```
