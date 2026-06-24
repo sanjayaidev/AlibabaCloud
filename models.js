@@ -186,6 +186,69 @@ export const CATEGORY_META = {
   embedding: { label: 'Embedding', icon: '📊', color: 'gray' },
 };
 
+// Models that support file uploads with their allowed extensions
+export const FILE_UPLOAD_MODELS = {
+  // Vision LLM models - support images
+  'qwen-vl-plus': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-vl-max': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-vl-ocr': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-vl-ocr-2025-11-20': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-235b-a22b-thinking': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-235b-a22b-instruct': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-30b-a3b-thinking': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-30b-a3b-instruct': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-plus': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-plus-2025-09-23': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-plus-2025-12-19': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-flash': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-flash-2025-10-15': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-flash-2026-01-22': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-8b-thinking': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-vl-8b-instruct': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  
+  // Image edit models - support images
+  'qwen-image-edit-plus': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-image-edit-plus-2025-10-30': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-image-edit': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-image-edit-max-2026-01-16': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-image-edit-max': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-image-edit-plus-2025-12-15': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  
+  // I2V models - support images
+  'wan2.7-i2v': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.7-i2v-2026-04-25': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.6-i2v': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.6-i2v-flash': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.5-i2v-preview': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.1-i2v-turbo': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.1-i2v-plus': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.2-i2v-flash': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'wan2.2-i2v-plus': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'happyhorse-1.1-i2v': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'happyhorse-1.0-i2v': { type: 'image', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  
+  // R2V models - support video files
+  'wan2.7-r2v': { type: 'video', extensions: ['mp4', 'webm', 'mov', 'avi', 'mkv'] },
+  'happyhorse-1.0-r2v': { type: 'video', extensions: ['mp4', 'webm', 'mov', 'avi', 'mkv'] },
+  'happyhorse-1.1-r2v': { type: 'video', extensions: ['mp4', 'webm', 'mov', 'avi', 'mkv'] },
+  'wan2.6-r2v-flash': { type: 'video', extensions: ['mp4', 'webm', 'mov', 'avi', 'mkv'] },
+  'wan2.6-r2v': { type: 'video', extensions: ['mp4', 'webm', 'mov', 'avi', 'mkv'] },
+  
+  // Omni models - support audio and images
+  'qwen3.5-omni-plus-2026-03-15': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3.5-omni-plus': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-omni-flash': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen-omni-turbo': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen2.5-omni-7b': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3.5-omni-flash': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3.5-omni-flash-2026-03-15': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+  'qwen3-omni-flash-2025-09-15': { type: 'audio,image', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'] },
+};
+
+export function getModelFileSupport(modelId) {
+  return FILE_UPLOAD_MODELS[modelId] || null;
+}
+
 // Region configuration
 export const REGIONS = {
   singapore: {
@@ -205,10 +268,14 @@ export function getAllModels() {
   const all = [];
   for (const category of Object.keys(MODELS)) {
     for (const modelId of MODELS[category]) {
+      const fileSupport = getModelFileSupport(modelId);
       all.push({
         id: modelId,
         category: category,
         ...CATEGORY_META[category],
+        supportsFileUpload: !!fileSupport,
+        fileTypes: fileSupport?.type || null,
+        allowedExtensions: fileSupport?.extensions || null,
       });
     }
   }

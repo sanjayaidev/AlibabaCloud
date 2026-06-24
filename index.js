@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { getAllModels, getModelById, getBaseUrl, getWorkspaceId } from "./models.js";
+import { getAllModels, getModelById, getBaseUrl, getWorkspaceId, getModelFileSupport } from "./models.js";
 import { 
   isCloudflareConfigured, 
   getCloudflareBaseUrl, 
@@ -30,9 +30,36 @@ const BASE_URL = getBaseUrl();
 const WORKSPACE_ID = getWorkspaceId();
 
 // ── Multer ──────────────────────────────────────────────────────────────────
+const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+const ALLOWED_AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'];
+const ALLOWED_VIDEO_EXTENSIONS = ['mp4', 'webm', 'mov', 'avi', 'mkv'];
+
+function fileFilter(req, file, cb) {
+  const ext = file.originalname.split('.').pop().toLowerCase();
+  const allowedExtensions = [];
+  
+  // Determine allowed extensions based on route
+  if (req.path.includes('/upload/image') || req.path.includes('/chat/completions')) {
+    allowedExtensions.push(...ALLOWED_IMAGE_EXTENSIONS);
+  } else if (req.path.includes('/upload/audio') || req.path.includes('/cloudflare/stt')) {
+    allowedExtensions.push(...ALLOWED_AUDIO_EXTENSIONS);
+  } else if (req.path.includes('/upload/video')) {
+    allowedExtensions.push(...ALLOWED_VIDEO_EXTENSIONS);
+  } else {
+    allowedExtensions.push(...ALLOWED_IMAGE_EXTENSIONS, ...ALLOWED_AUDIO_EXTENSIONS, ...ALLOWED_VIDEO_EXTENSIONS);
+  }
+  
+  if (allowedExtensions.includes(ext)) {
+    cb(null, true);
+  } else {
+    cb(new Error(`Invalid file type. Allowed: ${allowedExtensions.join(', ')}`), false);
+  }
+}
+
 const upload = multer({ 
   storage: multer.memoryStorage(), 
-  limits: { fileSize: 200 * 1024 * 1024 } 
+  limits: { fileSize: 200 * 1024 * 1024 },
+  fileFilter: fileFilter
 });
 
 // ── In-memory usage tracking ──────────────────────────────────────────────

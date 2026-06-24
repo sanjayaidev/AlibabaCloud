@@ -1,7 +1,1 @@
-```
-# Dependencies
-node_modules/
-
-# Package lock files
-package-lock.json
-```
+Nothing needs to be added to .gitignore since only source files (index.js, models.js) were modified and no build artifacts, dependencies, or temporary files were detected in the changes.
