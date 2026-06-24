@@ -1,7 +1,7 @@
 {
   "name": "alibaba-model-studio-proxy",
   "version": "1.0.0",
-  "description": "Proxy server for Alibaba Cloud Model Studio with free trial models",
+  "description": "Proxy server for Alibaba Cloud Model Studio with free trial models and Cloudflare backup",
   "main": "index.js",
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
     "express": "^4.18.2",
     "form-data": "^4.0.0",
     "multer": "^2.2.0",
@@ -23,7 +24,10 @@
     "dashscope",
     "qwen",
     "ai",
-    "proxy"
+    "proxy",
+    "cloudflare",
+    "tts",
+    "stt"
   ],
   "author": "Your Name",
   "license": "MIT"
