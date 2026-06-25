@@ -856,8 +856,21 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
           <label class="ctrl-label">Prompt</label>
           <textarea class="ctrl-textarea" id="imagePrompt" placeholder="Describe the image you want to generate…">A serene Japanese garden at golden hour, cherry blossoms falling, ultra-detailed photography</textarea>
         </div>
+        <div id="imageFilePickerArea" style="display:none;margin:8px 0">
+          <div class="chat-file-picker-wrap" style="max-width:400px">
+            <input type="file" id="imageFileInput" style="display:none" accept="image/*" onchange="onImageFileSelected()"/>
+            <button class="chat-file-btn" id="imageFileBtn" onclick="document.getElementById('imageFileInput').click()" title="Attach image">📎</button>
+            <span class="chat-file-name" id="imageFileName"></span>
+          </div>
+        </div>
         <div id="imageEditUploadArea" style="display:none">
-          <label class="ctrl-label">Input Image URL (for edit models)</label>
+          <label class="ctrl-label">Input Image</label>
+          <div class="chat-file-picker-wrap" style="max-width:400px;margin-bottom:12px">
+            <input type="file" id="imageEditFileInput" style="display:none" accept="image/*" onchange="onImageEditFileSelected()"/>
+            <button class="chat-file-btn" id="imageEditFileBtn" onclick="document.getElementById('imageEditFileInput').click()" title="Attach image">📎</button>
+            <span class="chat-file-name" id="imageEditFileName"></span>
+          </div>
+          <label class="ctrl-label">Or Input Image URL</label>
           <input type="text" id="imageEditUrl" placeholder="https://…/image.jpg" style="width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:8px 12px;border-radius:var(--r2);font-size:13px;outline:none;font-family:var(--body)"/>
         </div>
         <div class="ctrl-row">
@@ -922,6 +935,13 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
       <div>
         <label class="ctrl-label">Prompt</label>
         <textarea class="ctrl-textarea" id="videoPrompt" style="min-height:80px;width:100%;margin-bottom:12px" placeholder="Describe the video you want to create…">A majestic eagle soaring over snow-capped mountains, cinematic slow motion</textarea>
+      </div>
+      <div id="videoFilePickerArea" style="display:none;margin-bottom:12px">
+        <div class="chat-file-picker-wrap" style="max-width:400px">
+          <input type="file" id="videoFileInput" style="display:none" accept="image/*,video/*" onchange="onVideoFileSelected()"/>
+          <button class="chat-file-btn" id="videoFileBtn" onclick="document.getElementById('videoFileInput').click()" title="Attach image or video">📎</button>
+          <span class="chat-file-name" id="videoFileName"></span>
+        </div>
       </div>
       <div id="videoImgUrlArea" style="display:none;margin-bottom:12px">
         <label class="ctrl-label">Image URL (for I2V / R2V)</label>
@@ -1096,8 +1116,28 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
 <!-- ════════════════════════════════════════════════════════════════════════ -->
 <!-- SCRIPT                                                                   -->
 <!-- ════════════════════════════════════════════════════════════════════════ -->
-<script type="module">
-import { getModelFileSupport } from './models.js';
+<script>
+// ── Model file support helper ───────────────────────────────────────────────
+function getModelFileSupport(model) {
+  // Models that support image input
+  const imageModels = [
+    'qwen3-vl-235b-a22b-thinking','qwen3-vl-235b-a22b-instruct',
+    'qwen3-vl-30b-a3b-thinking','qwen3-vl-30b-a3b-instruct',
+    'qwen3-vl-plus','qwen3-vl-plus-2025-09-23','qwen3-vl-plus-2025-12-19',
+    'qwen3-vl-flash','qwen3-vl-flash-2025-10-15','qwen3-vl-flash-2026-01-22',
+    'qwen3-vl-8b-thinking','qwen3-vl-8b-instruct',
+    'qwen-vl-plus','qwen-vl-max','qwen-vl-ocr','qwen-vl-ocr-2025-11-20'
+  ];
+  // Models that support video input
+  const videoModels = [];
+  // Models that support audio input
+  const audioModels = [];
+  
+  if (imageModels.includes(model)) return { type: 'image' };
+  if (videoModels.includes(model)) return { type: 'video' };
+  if (audioModels.includes(model)) return { type: 'audio' };
+  return null;
+}
 window.getModelFileSupport = getModelFileSupport;
 </script>
 <script>
@@ -1230,8 +1270,11 @@ const state = {
   chatFile: null,
   imageProvider: 'wan-t2i',
   imageModel: 'wan2.7-image-pro',
+  imageFile: null,
+  imageEditFile: null,
   videoProvider: 't2v',
   videoModel: 'wan2.7-t2v',
+  videoFile: null,
   audioProvider: 'tts',
   audioModel: 'cosyvoice-v1',
   omniHistory: [],
@@ -1454,12 +1497,59 @@ function setImageProvider(p) {
   onImageModelChange();
   // Show upload for edit models
   document.getElementById('imageEditUploadArea').style.display = p === 'qwen-edit' ? 'block' : 'none';
+  // Show file picker for image input models
+  updateImageFilePicker();
 }
 
 function onImageModelChange() {
   state.imageModel = document.getElementById('imageModelSelect').value;
   const isAsync = ASYNC_IMAGE_MODELS.includes(state.imageModel);
   document.getElementById('imageModelTag').textContent = isAsync ? 'async · polling' : 'sync';
+  updateImageFilePicker();
+}
+
+function updateImageFilePicker() {
+  const filePickerArea = document.getElementById('imageFilePickerArea');
+  // Show file picker for Qwen-Image models (not Wan T2I or Qwen-Edit which use URL)
+  if (state.imageProvider === 'qwen-image') {
+    filePickerArea.style.display = 'block';
+  } else {
+    filePickerArea.style.display = 'none';
+  }
+}
+
+function onImageFileSelected() {
+  const fileInput = document.getElementById('imageFileInput');
+  const fileName = document.getElementById('imageFileName');
+  const fileBtn = document.getElementById('imageFileBtn');
+  const file = fileInput.files[0];
+  
+  if (file) {
+    state.imageFile = file;
+    fileName.textContent = file.name.length > 15 ? file.name.substring(0, 12) + '...' : file.name;
+    fileBtn.classList.add('active');
+  } else {
+    state.imageFile = null;
+    fileName.textContent = '';
+    fileBtn.classList.remove('active');
+  }
+}
+
+function onImageEditFileSelected() {
+  const fileInput = document.getElementById('imageEditFileInput');
+  const fileName = document.getElementById('imageEditFileName');
+  const fileBtn = document.getElementById('imageEditFileBtn');
+  const file = fileInput.files[0];
+  
+  if (file) {
+    state.imageEditFile = file;
+    fileName.textContent = file.name.length > 15 ? file.name.substring(0, 12) + '...' : file.name;
+    fileBtn.classList.add('active');
+  } else {
+    state.imageEditFile = null;
+    fileName.textContent = '';
+    fileBtn.classList.remove('active');
+  }
 }
 
 async function generateImage() {
@@ -1477,11 +1567,39 @@ async function generateImage() {
   pollStatus.style.display = 'none';
 
   const payload = {model: state.imageModel, prompt, size, n};
+  
+  // Handle image file upload for qwen-image provider
+  if (state.imageProvider === 'qwen-image' && state.imageFile) {
+    // Convert file to base64 data URL
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      payload.image = e.target.result;
+      await submitImageRequest(payload, btn, out, pollStatus);
+    };
+    reader.readAsDataURL(state.imageFile);
+    return;
+  }
+  
   if (state.imageProvider === 'qwen-edit') {
+    // Handle file upload first
+    if (state.imageEditFile) {
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        payload.image = e.target.result;
+        await submitImageRequest(payload, btn, out, pollStatus);
+      };
+      reader.readAsDataURL(state.imageEditFile);
+      return;
+    }
+    // Fallback to URL
     const url = document.getElementById('imageEditUrl').value.trim();
     if (url) payload.image = url;
   }
+  
+  await submitImageRequest(payload, btn, out, pollStatus);
+}
 
+async function submitImageRequest(payload, btn, out, pollStatus) {
   try {
     const res = await fetch('/v1/images/generations', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -1556,6 +1674,35 @@ function setVideoProvider(p) {
   state.videoModel = firstModel;
   // Show image URL for I2V/R2V
   document.getElementById('videoImgUrlArea').style.display = (p==='i2v'||p==='r2v') ? 'block' : 'none';
+  // Show file picker for I2V/R2V providers
+  updateVideoFilePicker();
+}
+
+function updateVideoFilePicker() {
+  const filePickerArea = document.getElementById('videoFilePickerArea');
+  // Show file picker for I2V and R2V providers
+  if (state.videoProvider === 'i2v' || state.videoProvider === 'r2v') {
+    filePickerArea.style.display = 'block';
+  } else {
+    filePickerArea.style.display = 'none';
+  }
+}
+
+function onVideoFileSelected() {
+  const fileInput = document.getElementById('videoFileInput');
+  const fileName = document.getElementById('videoFileName');
+  const fileBtn = document.getElementById('videoFileBtn');
+  const file = fileInput.files[0];
+  
+  if (file) {
+    state.videoFile = file;
+    fileName.textContent = file.name.length > 15 ? file.name.substring(0, 12) + '...' : file.name;
+    fileBtn.classList.add('active');
+  } else {
+    state.videoFile = null;
+    fileName.textContent = '';
+    fileBtn.classList.remove('active');
+  }
 }
 
 function initAudioPage() {
@@ -1686,8 +1833,24 @@ async function generateVideo() {
   // Video models use a different API path — submit to images/generations for now
   // as the proxy doesn't have a dedicated video endpoint yet
   const payload = {model, prompt};
+  
+  // Handle file upload for I2V/R2V providers
+  if ((state.videoProvider === 'i2v' || state.videoProvider === 'r2v') && state.videoFile) {
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      payload.image = e.target.result;
+      await submitVideoRequest(payload, btn, out);
+    };
+    reader.readAsDataURL(state.videoFile);
+    return;
+  }
+  
   if (imgUrl) payload.img_url = imgUrl;
+  
+  await submitVideoRequest(payload, btn, out);
+}
 
+async function submitVideoRequest(payload, btn, out) {
   try {
     const res = await fetch('/v1/images/generations', {
       method:'POST', headers:{'Content-Type':'application/json'},
