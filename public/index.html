@@ -864,7 +864,13 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
           </div>
         </div>
         <div id="imageEditUploadArea" style="display:none">
-          <label class="ctrl-label">Input Image URL (for edit models)</label>
+          <label class="ctrl-label">Input Image</label>
+          <div class="chat-file-picker-wrap" style="max-width:400px;margin-bottom:12px">
+            <input type="file" id="imageEditFileInput" style="display:none" accept="image/*" onchange="onImageEditFileSelected()"/>
+            <button class="chat-file-btn" id="imageEditFileBtn" onclick="document.getElementById('imageEditFileInput').click()" title="Attach image">📎</button>
+            <span class="chat-file-name" id="imageEditFileName"></span>
+          </div>
+          <label class="ctrl-label">Or Input Image URL</label>
           <input type="text" id="imageEditUrl" placeholder="https://…/image.jpg" style="width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:8px 12px;border-radius:var(--r2);font-size:13px;outline:none;font-family:var(--body)"/>
         </div>
         <div class="ctrl-row">
@@ -1265,6 +1271,7 @@ const state = {
   imageProvider: 'wan-t2i',
   imageModel: 'wan2.7-image-pro',
   imageFile: null,
+  imageEditFile: null,
   videoProvider: 't2v',
   videoModel: 'wan2.7-t2v',
   videoFile: null,
@@ -1528,6 +1535,23 @@ function onImageFileSelected() {
   }
 }
 
+function onImageEditFileSelected() {
+  const fileInput = document.getElementById('imageEditFileInput');
+  const fileName = document.getElementById('imageEditFileName');
+  const fileBtn = document.getElementById('imageEditFileBtn');
+  const file = fileInput.files[0];
+  
+  if (file) {
+    state.imageEditFile = file;
+    fileName.textContent = file.name.length > 15 ? file.name.substring(0, 12) + '...' : file.name;
+    fileBtn.classList.add('active');
+  } else {
+    state.imageEditFile = null;
+    fileName.textContent = '';
+    fileBtn.classList.remove('active');
+  }
+}
+
 async function generateImage() {
   const prompt = document.getElementById('imagePrompt').value.trim();
   if (!prompt) return;
@@ -1557,6 +1581,17 @@ async function generateImage() {
   }
   
   if (state.imageProvider === 'qwen-edit') {
+    // Handle file upload first
+    if (state.imageEditFile) {
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        payload.image = e.target.result;
+        await submitImageRequest(payload, btn, out, pollStatus);
+      };
+      reader.readAsDataURL(state.imageEditFile);
+      return;
+    }
+    // Fallback to URL
     const url = document.getElementById('imageEditUrl').value.trim();
     if (url) payload.image = url;
   }
