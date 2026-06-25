@@ -1,4 +1,15 @@
 ```
+# Examples 1:
+(empty — output nothing)
+
+# Example 2 (Project with artifacts):
+# Compiled and build artifacts
+*.pyc
+__pycache__/
+*.o
+*.obj
+dist/
+build/
 # Dependencies
 node_modules/
 
@@ -10,3 +21,17 @@ node_modules/
 .env.local
 *.env.*
 ```
+# Logs and temp files
+*.log
+*.tmp
+*.swp
+# Environment
+.env
+.env.local
+.env.*
+# Editors
+.vscode/
+.idea/
+
+# Original rules preserved
+*.log
