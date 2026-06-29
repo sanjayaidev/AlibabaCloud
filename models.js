@@ -250,12 +250,25 @@ export function getModelFileSupport(modelId) {
 }
 
 // Region configuration
+// NOTE: ALIBABA_WORKSPACE_ID has no default — it must be set per-deployment.
+// Each buyer/operator of this server has their own Alibaba Cloud workspace,
+// and silently falling back to someone else's workspace ID would either leak
+// account info or just fail with a workspace/account mismatch error.
+if (!process.env.ALIBABA_WORKSPACE_ID) {
+  console.warn(
+    '⚠️  ALIBABA_WORKSPACE_ID is not set. Set it in your .env file (see .env.example) ' +
+    'to your own Alibaba Cloud Model Studio workspace ID before starting the server.'
+  );
+}
+
+const WORKSPACE_ID = process.env.ALIBABA_WORKSPACE_ID || 'YOUR_WORKSPACE_ID';
+
 export const REGIONS = {
   singapore: {
     id: 'singapore',
     name: 'Singapore',
-    workspaceId: process.env.ALIBABA_WORKSPACE_ID || 'ws-ih89m767ocaxso5r',
-    baseUrl: `https://${process.env.ALIBABA_WORKSPACE_ID || 'ws-ih89m767ocaxso5r'}.ap-southeast-1.maas.aliyuncs.com`,
+    workspaceId: WORKSPACE_ID,
+    baseUrl: `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`,
     description: 'Asia-Pacific region with full model support',
   },
 };
