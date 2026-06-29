@@ -418,7 +418,7 @@ app.post("/v1/embeddings", async (req, res) => {
 app.post("/v1/images/generations", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const { model, prompt, n = 1, size, image, ...options } = req.body;
+  const { model, prompt, n = 1, size, image, video, ...options } = req.body;
   if (!prompt && !image) return res.status(400).json({ error: "prompt or image is required" });
 
   const modelInfo = getModelById(model);
@@ -428,6 +428,8 @@ app.post("/v1/images/generations", async (req, res) => {
     });
   }
 
+  // Determine if it's a video model (T2V, I2V, R2V)
+  const isVideoModel = model.includes('-t2v') || model.includes('-i2v') || model.includes('-r2v');
   // Determine if it's an image edit model
   const isEditModel = model.includes('image-edit');
   
@@ -437,7 +439,55 @@ app.post("/v1/images/generations", async (req, res) => {
 
   let url, payload;
 
-  if (isAsyncT2I) {
+  if (isVideoModel) {
+    // Video generation endpoint
+    url = `${BASE_URL}/api/v1/services/aigc/video-generation/generation`;
+    
+    let content = [];
+    
+    // Add prompt
+    if (prompt) {
+      content.push({ text: prompt });
+    }
+    
+    // Add image for I2V models
+    if (model.includes('-i2v') && image) {
+      content.push({ image: image });
+    }
+    
+    // Add reference image for R2V models
+    if (model.includes('-r2v')) {
+      if (image) {
+        content.push({ image: image });
+      }
+    }
+
+    payload = {
+      model,
+      input: { messages: [{ role: 'user', content }] },
+      parameters: {
+        prompt_extend: true,
+        watermark: false,
+        n: parseInt(n) || 1,
+      }
+    };
+    
+    // Add size if provided
+    if (size) {
+      payload.parameters.size = size;
+    }
+    
+    // Special handling for R2V models with reference_images
+    if (model.includes('-r2v') && image && !video) {
+      payload.input.reference_images = [image];
+    }
+    
+    // Special handling for R2V models with reference_video_urls
+    if (model.includes('-r2v') && video) {
+      payload.input.reference_video_urls = [video];
+    }
+    
+  } else if (isAsyncT2I) {
     // Async endpoint for older Wan T2I models
     url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
     payload = {
@@ -527,7 +577,7 @@ app.post("/v1/images/generations", async (req, res) => {
       return res.status(response.status).json(data);
     }
 
-    // Handle async response
+    // Handle async response (task_id for long-running jobs)
     if (data.output && data.output.task_id) {
       return res.json({ 
         task_id: data.output.task_id, 
@@ -536,7 +586,21 @@ app.post("/v1/images/generations", async (req, res) => {
       });
     }
 
-    // Handle sync response
+    // Handle video generation response
+    if (isVideoModel && data.output && data.output.choices) {
+      const videos = data.output.choices.map((choice) => ({
+        url: choice.message?.content?.[0]?.video || null,
+      })).filter(vid => vid.url);
+      
+      updateUsage(model, 0, 0);
+      console.log(`✓ video gen ok  count=${videos.length}`);
+      return res.json({ 
+        created: Math.floor(Date.now() / 1000), 
+        data: videos 
+      });
+    }
+
+    // Handle sync response for images
     if (data.output && data.output.choices) {
       const images = data.output.choices.map((choice) => ({
         url: choice.message?.content?.[0]?.image || null,
