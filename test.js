@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 
 // ── Configuration ──────────────────────────────────────────────────────────
 const API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || 'sk-sg-yyyyyyyyyyyyyyyyyyyy';
-const WORKSPACE_ID = 'ws-ih89m767ocaxso5r';
+const WORKSPACE_ID = process.env.ALIBABA_WORKSPACE_ID || 'YOUR_WORKSPACE_ID';
 const BASE_URL = `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`;
 
 // Image paths
