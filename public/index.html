@@ -615,6 +615,7 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
     <button class="nav-link" data-page="audio" onclick="navigate('audio')">Audio</button>
     <button class="nav-link" data-page="multimodal" onclick="navigate('multimodal')">Multimodal</button>
     <button class="nav-link" data-page="embed" onclick="navigate('embed')">Embeddings</button>
+    <button class="nav-link" data-page="usage" onclick="navigate('usage')">Usage</button>
   </div>
   <div class="nav-right">
     <div class="health-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking</span></div>
@@ -959,6 +960,45 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
 </div>
 
 <!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- USAGE PAGE                                                               -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-usage">
+  <div class="tool-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a><span>›</span>
+      <span style="color:var(--text2)">Usage</span>
+    </div>
+    <h1 class="page-h1">📊 Usage</h1>
+    <p class="page-sub">See your request counts and token usage per model — no need to check the Alibaba Cloud console.</p>
+    <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r2);padding:12px 16px;margin-bottom:20px;font-size:13px;color:var(--text2)">
+      ⚠️ This counts requests made through this server since it last restarted. It is not a permanent history —
+      redeploying or restarting the server resets these numbers to zero. For exact billing, always check the
+      <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener" style="color:var(--jade)">Alibaba Cloud Model Studio console</a>.
+    </div>
+    <button class="gen-btn" onclick="loadUsagePage()" style="max-width:160px;margin-bottom:16px">↻ Refresh</button>
+    <div id="usageSummary" style="margin-bottom:16px"></div>
+    <div id="usageTableWrap" style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead>
+          <tr style="text-align:left;border-bottom:1px solid var(--border2);color:var(--text2)">
+            <th style="padding:8px 12px">Model</th>
+            <th style="padding:8px 12px">Requests</th>
+            <th style="padding:8px 12px">Input tokens</th>
+            <th style="padding:8px 12px">Output tokens</th>
+            <th style="padding:8px 12px">Total tokens</th>
+            <th style="padding:8px 12px">Errors</th>
+            <th style="padding:8px 12px">Last used</th>
+          </tr>
+        </thead>
+        <tbody id="usageTableBody">
+          <tr><td colspan="7" style="padding:16px;color:var(--text2)">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
 <!-- MULTIMODAL PAGE                                                          -->
 <!-- ════════════════════════════════════════════════════════════════════════ -->
 <div class="page" id="page-multimodal">
@@ -1294,6 +1334,7 @@ function navigate(page) {
   if (page === 'chat') initChatPage();
   if (page === 'image') initImagePage();
   if (page === 'video') initVideoPage();
+  if (page === 'usage') initUsagePage();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1899,6 +1940,61 @@ async function pollVideoTask(taskId, out) {
     }
   }
   out.innerHTML = `<span style="color:var(--amber)">⏰ Timed out</span>`;
+}
+
+// ── USAGE PAGE ───────────────────────────────────────────────────────────────
+function initUsagePage() {
+  loadUsagePage();
+}
+
+async function loadUsagePage() {
+  const summary = document.getElementById('usageSummary');
+  const body = document.getElementById('usageTableBody');
+  body.innerHTML = `<tr><td colspan="7" style="padding:16px;color:var(--text2)">Loading…</td></tr>`;
+  try {
+    const res = await fetch('/usage');
+    const data = await res.json();
+    const rows = (data.usage || []).filter(r => r.totalRequests > 0);
+
+    if (rows.length === 0) {
+      summary.innerHTML = '';
+      body.innerHTML = `<tr><td colspan="7" style="padding:16px;color:var(--text2)">No requests recorded yet since the server last started.</td></tr>`;
+      return;
+    }
+
+    const totals = rows.reduce((acc, r) => {
+      acc.requests += r.totalRequests || 0;
+      acc.input += r.totalInputTokens || 0;
+      acc.output += r.totalOutputTokens || 0;
+      acc.total += r.totalTokens || 0;
+      acc.errors += r.errors || 0;
+      return acc;
+    }, { requests: 0, input: 0, output: 0, total: 0, errors: 0 });
+
+    summary.innerHTML = `
+      <div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px;color:var(--text2)">
+        <div><b style="color:var(--text);font-size:18px">${totals.requests}</b><br/>Total requests</div>
+        <div><b style="color:var(--text);font-size:18px">${totals.total.toLocaleString()}</b><br/>Total tokens</div>
+        <div><b style="color:var(--text);font-size:18px">${totals.errors}</b><br/>Total errors</div>
+        <div><b style="color:var(--text);font-size:18px">${rows.length}</b><br/>Models used</div>
+      </div>`;
+
+    rows.sort((a, b) => (b.totalRequests || 0) - (a.totalRequests || 0));
+    body.innerHTML = rows.map(r => `
+      <tr style="border-bottom:1px solid var(--border2)">
+        <td style="padding:8px 12px;font-family:var(--mono);font-size:12px">${esc(r.modelId)}</td>
+        <td style="padding:8px 12px">${r.totalRequests || 0}</td>
+        <td style="padding:8px 12px">${(r.totalInputTokens || 0).toLocaleString()}</td>
+        <td style="padding:8px 12px">${(r.totalOutputTokens || 0).toLocaleString()}</td>
+        <td style="padding:8px 12px">${(r.totalTokens || 0).toLocaleString()}</td>
+        <td style="padding:8px 12px${r.errors ? ';color:var(--red)' : ''}">${r.errors || 0}</td>
+        <td style="padding:8px 12px;color:var(--text2);font-size:12px">${r.lastUsedAt ? new Date(r.lastUsedAt).toLocaleString() : '—'}</td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    summary.innerHTML = '';
+    body.innerHTML = `<tr><td colspan="7" style="padding:16px;color:var(--red)">❌ Failed to load usage: ${esc(e.message)}</td></tr>`;
+  }
 }
 
 // ── OMNI ─────────────────────────────────────────────────────────────────────
