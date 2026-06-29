@@ -418,7 +418,7 @@ app.post("/v1/embeddings", async (req, res) => {
 app.post("/v1/images/generations", async (req, res) => {
   if (!requireApiKey(req, res)) return;
 
-  const { model, prompt, n = 1, size, image, video, ...options } = req.body;
+  const { model, prompt, n = 1, size, image, ...options } = req.body;
   if (!prompt && !image) return res.status(400).json({ error: "prompt or image is required" });
 
   const modelInfo = getModelById(model);
@@ -428,8 +428,6 @@ app.post("/v1/images/generations", async (req, res) => {
     });
   }
 
-  // Determine if it's a video model (T2V, I2V, R2V)
-  const isVideoModel = model.includes('-t2v') || model.includes('-i2v') || model.includes('-r2v');
   // Determine if it's an image edit model
   const isEditModel = model.includes('image-edit');
   
@@ -439,55 +437,7 @@ app.post("/v1/images/generations", async (req, res) => {
 
   let url, payload;
 
-  if (isVideoModel) {
-    // Video generation endpoint
-    url = `${BASE_URL}/api/v1/services/aigc/video-generation/generation`;
-    
-    let content = [];
-    
-    // Add prompt
-    if (prompt) {
-      content.push({ text: prompt });
-    }
-    
-    // Add image for I2V models
-    if (model.includes('-i2v') && image) {
-      content.push({ image: image });
-    }
-    
-    // Add reference image for R2V models
-    if (model.includes('-r2v')) {
-      if (image) {
-        content.push({ image: image });
-      }
-    }
-
-    payload = {
-      model,
-      input: { messages: [{ role: 'user', content }] },
-      parameters: {
-        prompt_extend: true,
-        watermark: false,
-        n: parseInt(n) || 1,
-      }
-    };
-    
-    // Add size if provided
-    if (size) {
-      payload.parameters.size = size;
-    }
-    
-    // Special handling for R2V models with reference_images
-    if (model.includes('-r2v') && image && !video) {
-      payload.input.reference_images = [image];
-    }
-    
-    // Special handling for R2V models with reference_video_urls
-    if (model.includes('-r2v') && video) {
-      payload.input.reference_video_urls = [video];
-    }
-    
-  } else if (isAsyncT2I) {
+  if (isAsyncT2I) {
     // Async endpoint for older Wan T2I models
     url = `${BASE_URL}/api/v1/services/aigc/text2image/image-synthesis`;
     payload = {
@@ -577,7 +527,7 @@ app.post("/v1/images/generations", async (req, res) => {
       return res.status(response.status).json(data);
     }
 
-    // Handle async response (task_id for long-running jobs)
+    // Handle async response
     if (data.output && data.output.task_id) {
       return res.json({ 
         task_id: data.output.task_id, 
@@ -586,21 +536,7 @@ app.post("/v1/images/generations", async (req, res) => {
       });
     }
 
-    // Handle video generation response
-    if (isVideoModel && data.output && data.output.choices) {
-      const videos = data.output.choices.map((choice) => ({
-        url: choice.message?.content?.[0]?.video || null,
-      })).filter(vid => vid.url);
-      
-      updateUsage(model, 0, 0);
-      console.log(`✓ video gen ok  count=${videos.length}`);
-      return res.json({ 
-        created: Math.floor(Date.now() / 1000), 
-        data: videos 
-      });
-    }
-
-    // Handle sync response for images
+    // Handle sync response
     if (data.output && data.output.choices) {
       const images = data.output.choices.map((choice) => ({
         url: choice.message?.content?.[0]?.image || null,
@@ -654,6 +590,140 @@ app.get("/v1/images/task/:taskId", async (req, res) => {
     res.json({ status: status || 'PENDING', ...data });
   } catch (err) {
     console.error("❌ poll error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ── /v1/videos/generations ──────────────────────────────────────────────────
+// Real DashScope video-synthesis endpoint (separate from image generation).
+// Docs: https://www.alibabacloud.com/help/en/model-studio/image-to-video-api-reference
+app.post("/v1/videos/generations", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
+
+  const {
+    model, prompt, image, img_url, audio_url, mediaType,
+    negative_prompt, resolution, duration, watermark, seed, prompt_extend,
+  } = req.body;
+
+  if (!model)  return res.status(400).json({ error: "model is required" });
+  if (!prompt) return res.status(400).json({ error: "prompt is required" });
+
+  const modelInfo = getModelById(model);
+  if (!modelInfo) {
+    return res.status(404).json({
+      error: `Model '${model}' not found in Singapore region`,
+      availableModels: getAllModels().filter(m => /-(t2v|i2v|r2v)/.test(m.id)).map(m => m.id),
+    });
+  }
+
+  const isR2V = model.includes('-r2v');
+  const isI2V = model.includes('-i2v');
+  const isT2V = model.includes('-t2v');
+
+  if (!isR2V && !isI2V && !isT2V) {
+    return res.status(400).json({
+      error: `Model '${model}' is not a recognized video model (expected '-t2v', '-i2v', or '-r2v' in the model id)`,
+    });
+  }
+
+  // `image` = base64 data URL (data:image/...;base64,...) from a file upload.
+  // `img_url` = a pasted public HTTP(S) URL.
+  // DashScope's HTTP API accepts EITHER directly in input.img_url — no separate
+  // image-hosting step needed.
+  const imageInput = image || img_url;
+
+  if (isI2V && !imageInput) {
+    return res.status(400).json({ error: "image or img_url is required for image-to-video models" });
+  }
+  if (isR2V && !imageInput) {
+    return res.status(400).json({ error: "image or img_url is required for reference-to-video models" });
+  }
+
+  const input = { prompt };
+  if (negative_prompt) input.negative_prompt = negative_prompt;
+
+  if (isI2V) {
+    input.img_url = imageInput;
+    if (audio_url) input.audio_url = audio_url;
+  } else if (isR2V) {
+    // wan2.7-r2v / happyhorse-*-r2v use a `media` array.
+    const refType = mediaType === 'video' ? 'reference_video' : 'reference_image';
+    input.media = [{ type: refType, url: imageInput }];
+  }
+
+  const parameters = {};
+  if (resolution) parameters.resolution = resolution;
+  if (duration) parameters.duration = parseInt(duration);
+  if (seed !== undefined && seed !== '') parameters.seed = parseInt(seed);
+  if (typeof watermark === 'boolean') parameters.watermark = watermark;
+  if (typeof prompt_extend === 'boolean') parameters.prompt_extend = prompt_extend;
+
+  const payload = { model, input, parameters };
+  const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
+  const providerType = isR2V ? 'r2v' : isI2V ? 'i2v' : 't2v';
+  console.log(`➜ video gen  model=${model}  provider=${providerType}`);
+
+  try {
+    // Video generation is ALWAYS async — DashScope rejects synchronous
+    // HTTP calls for video models, so X-DashScope-Async is required (not optional).
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: aliHeaders({ 'Content-Type': 'application/json', 'X-DashScope-Async': 'enable' }),
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      recordError(model);
+      console.error(`❌ video submit ${response.status}:`, data);
+      return res.status(response.status).json(data);
+    }
+
+    if (data.output && data.output.task_id) {
+      return res.json({
+        task_id: data.output.task_id,
+        status: data.output.task_status || 'PENDING',
+        ...data,
+      });
+    }
+
+    recordError(model);
+    return res.status(502).json({ error: 'Unexpected response format', raw: data });
+  } catch (err) {
+    recordError(model);
+    console.error("❌ video gen error:", err.message);
+    res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ── Poll video task ─────────────────────────────────────────────────────────
+app.get("/v1/videos/task/:taskId", async (req, res) => {
+  if (!requireApiKey(req, res)) return;
+
+  const { taskId } = req.params;
+
+  try {
+    const response = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, {
+      headers: aliHeaders(),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json(data);
+    }
+
+    const status = data.output?.task_status;
+    // Video results come back as output.video_url (not output.results[] like images).
+    const videoUrl = data.output?.video_url || data.output?.results?.video_url || null;
+
+    if (status === 'SUCCEEDED' && videoUrl) {
+      return res.json({ status: 'SUCCEEDED', video_url: videoUrl, ...data });
+    }
+
+    res.json({ status: status || 'PENDING', ...data });
+  } catch (err) {
+    console.error("❌ video poll error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
   }
 });
