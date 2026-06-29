@@ -1830,29 +1830,31 @@ async function generateVideo() {
   btn.innerHTML = '<span class="spinner"></span> Submitting…';
   out.innerHTML = '<span style="font-size:36px;display:block;margin-bottom:10px;opacity:.3">⏳</span>Submitting video generation task…';
 
-  // Video models use a different API path — submit to images/generations for now
-  // as the proxy doesn't have a dedicated video endpoint yet
   const payload = {model, prompt};
-  
-  // Handle file upload for I2V/R2V providers
+
+  // Handle file upload for I2V/R2V providers — sent as a base64 data URL,
+  // which DashScope's video-synthesis API accepts directly in input.img_url.
   if ((state.videoProvider === 'i2v' || state.videoProvider === 'r2v') && state.videoFile) {
     const reader = new FileReader();
     reader.onload = async function(e) {
       payload.image = e.target.result;
+      if (state.videoProvider === 'r2v') {
+        payload.mediaType = state.videoFile.type.startsWith('video') ? 'video' : 'image';
+      }
       await submitVideoRequest(payload, btn, out);
     };
     reader.readAsDataURL(state.videoFile);
     return;
   }
-  
+
   if (imgUrl) payload.img_url = imgUrl;
-  
+
   await submitVideoRequest(payload, btn, out);
 }
 
 async function submitVideoRequest(payload, btn, out) {
   try {
-    const res = await fetch('/v1/images/generations', {
+    const res = await fetch('/v1/videos/generations', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify(payload)
     });
@@ -1877,11 +1879,11 @@ async function pollVideoTask(taskId, out) {
     await new Promise(r => setTimeout(r, 5000));
     attempts++;
     try {
-      const r = await fetch('/v1/images/task/'+taskId);
+      const r = await fetch('/v1/videos/task/'+taskId);
       const d = await r.json();
       const status = d.status || d.output?.task_status;
       if (status === 'SUCCEEDED') {
-        const videoUrl = d.data?.[0]?.url || d.output?.results?.[0]?.url;
+        const videoUrl = d.video_url || d.output?.video_url;
         if (videoUrl) {
           out.innerHTML = `<video controls autoplay><source src="${esc(videoUrl)}"/>Your browser does not support video.</video>`;
         } else {
@@ -1889,7 +1891,7 @@ async function pollVideoTask(taskId, out) {
         }
         return;
       }
-      if (status === 'FAILED') throw new Error('Task failed');
+      if (status === 'FAILED') throw new Error(d.output?.message || 'Task failed');
       out.querySelector('div') && (out.querySelector('div').lastChild.textContent = `Polling… attempt ${attempts} · status: ${status||'pending'}`);
     } catch (e) {
       out.innerHTML = `<span style="color:var(--red)">❌ ${esc(e.message)}</span>`;
