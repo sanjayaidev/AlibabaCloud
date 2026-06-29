@@ -76,37 +76,40 @@ This proxy includes all models that have confirmed new-user free trial quota:
 
 ## API Endpoints
 
-### Base URL Configuration
+### Required Configuration
 
-The proxy defaults to the US/China endpoint (`https://dashscope.aliyuncs.com/compatible-mode/v1`). 
+This server always calls the **Singapore region** workspace-specific endpoint
+(`https://{ALIBABA_WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`). Two environment
+variables are required — there is no working default for either:
 
-If you're in Singapore or other international regions, set the environment variable:
 ```bash
-ALIBABA_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+ALIBABA_API_KEY_SINGAPORE=sk-sg-xxxxxxxxxxxxxxxxxxxx   # from https://bailian.console.aliyun.com/
+ALIBABA_WORKSPACE_ID=ws-xxxxxxxxxxxxxxxx               # from the Workspace Management page in the Model Studio console
 ```
 
-For Railway deployment, add this as an environment variable in your Railway project settings.
+If `ALIBABA_WORKSPACE_ID` is not set, the server will log a warning on startup and
+all upstream calls will fail (this is intentional — there is no shared/global
+workspace to fall back to; every Alibaba Cloud account has its own).
 
 ## Deployment on Railway
 
 1. **Create a new project** on Railway
 2. **Connect your GitHub repository** or deploy directly from this code
 3. **Add the required environment variables:**
-   - `ALIBABA_API_KEY`: Your Alibaba Cloud API key from DashScope (get it from https://bailian.console.aliyun.com/)
-   - `ALIBABA_BASE_URL` (optional): Set to `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` for Singapore/international region, or leave default for US/China
+   - `ALIBABA_API_KEY_SINGAPORE`: Your Alibaba Cloud API key from DashScope (get it from https://bailian.console.aliyun.com/)
+   - `ALIBABA_WORKSPACE_ID`: Your workspace ID, found on the Workspace Management page in the Model Studio console
 4. **Deploy** - Railway will automatically build and deploy the project
 
-### Troubleshooting 401 API Key Errors
+### Troubleshooting 401/Configuration Errors
 
-If you're getting a 401 "Incorrect API key provided" error:
+If you're getting a 401 "Incorrect API key provided" error, or a "url error, please check url" error from Alibaba:
 
 1. **Verify your API key**: Make sure you copied it correctly from the [Alibaba Cloud console](https://bailian.console.aliyun.com/)
-2. **Check your region**: 
-   - US/China users: Use default endpoint `https://dashscope.aliyuncs.com/compatible-mode/v1`
-   - International/Singapore users: Set `ALIBABA_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1`
-3. **API key format**: Should start with `sk-` followed by alphanumeric characters
-4. **Key permissions**: Ensure your API key has permissions for Model Studio/DashScope
-5. **Restart after setting env vars**: In Railway, redeploy after adding/changing environment variables
+2. **Verify your workspace ID**: `ALIBABA_WORKSPACE_ID` must be set to *your own* workspace ID (Workspace Management page in the console) — there is no working default
+3. **Match key and workspace to the same account/region**: a key created under one workspace will not work against a different `ALIBABA_WORKSPACE_ID`
+4. **API key format**: Should start with `sk-` followed by alphanumeric characters
+5. **Key permissions**: Ensure your API key has permissions for Model Studio/DashScope
+6. **Restart after setting env vars**: In Railway, redeploy after adding/changing environment variables
 
 ## Local Development
 
