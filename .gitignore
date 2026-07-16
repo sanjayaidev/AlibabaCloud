@@ -1,54 +1,45 @@
-```
+# Examples 1:
+
+# Project with artifacts:
+# Compiled and build artifacts
+*.pyc
+__pycache__/
+*.o
+*.obj
+dist/
+build/
+target/
 # Dependencies
+.venv/
+venv/
 node_modules/
-
-# Logs
+.julia/
+zig*/
+# Logs and temp files
 *.log
-server.log
-
-# Environment variables
+*.tmp
+*.swp
+# Environment
 .env
 .env.local
-*.env.*
-
-# IDE files
+.env.*
+# Editors
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# Build artifacts
-dist/
-build/
-*.o
-*.obj
-*.out
-*.exe
-*.dll
-*.so
-*.a
-
-# Python specific
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-*.so
-.Python
-*.pyc
-*.pyo
-*.pyd
-.Python
-*.so
-*.egg-info/
-.eggs/
-.pytest_cache/
-.mypy_cache/
-.coverage
-htmlcov/
+# System files
+.DS_Store
+Thumbs.db
+# Coverage
 coverage/
-
+htmlcov/
+.coverage
+# Python specific
+.mypy_cache/
+.pytest_cache/
+# Java/Gradle
+.gradle/
 # Compressed files
 *.zip
 *.gz
@@ -72,4 +63,3 @@ coverage/
 *.tar.bz2
 *.tar.xz
 *.tar.zst
-```
