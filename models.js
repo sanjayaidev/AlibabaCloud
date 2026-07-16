@@ -272,9 +272,6 @@ export const REGIONS = {
   },
 };
 
-export function getBaseUrl() { return REGIONS.singapore.baseUrl; }
-export function getWorkspaceId() { return 'USER_SPECIFIC'; }
-
 export function getModelsByCategory(category) {
   return MODELS[category] || [];
 }
@@ -301,12 +298,4 @@ export function getModelById(id) {
   const all = getAllModels();
   const needle = String(id).toLowerCase();
   return all.find((m) => m.id.toLowerCase() === needle);
-}
-
-export function getBaseUrl() {
-  return REGIONS.singapore.baseUrl;
-}
-
-export function getWorkspaceId() {
-  return REGIONS.singapore.workspaceId;
 }
