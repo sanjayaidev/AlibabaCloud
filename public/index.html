@@ -1308,7 +1308,7 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
       <!-- API Credentials Section -->
       <div class="profile-section">
         <h2 class="profile-section-title">API Credentials (BYOK)</h2>
-        <p class="profile-description">Configure your Alibaba Cloud workspace credentials. These are stored securely and used for all API requests.</p>
+        <p class="profile-description">Configure your Alibaba Cloud workspace credentials and Cloudflare account. These are stored securely and used for all API requests.</p>
         
         <form id="credentialsForm" class="credentials-form">
           <div class="form-group">
@@ -1324,6 +1324,23 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
               <button type="button" class="toggle-password" onclick="toggleApiKeyVisibility()">Show</button>
             </div>
             <span class="form-hint">Keep your API key secure. Never share it publicly.</span>
+          </div>
+          
+          <hr style="border:none;border-top:1px solid var(--border);margin:24px 0">
+          
+          <div class="form-group">
+            <label for="cfAccountId">Cloudflare Account ID</label>
+            <input type="text" id="cfAccountId" placeholder="Enter your Cloudflare Account ID (for Audio TTS/STT)">
+            <span class="form-hint">Your Cloudflare account ID (for Audio TTS/STT)</span>
+          </div>
+          
+          <div class="form-group">
+            <label for="cfApiToken">Cloudflare API Token</label>
+            <div class="password-input-wrapper">
+              <input type="password" id="cfApiToken" placeholder="Enter your Cloudflare API token (for Audio TTS/STT)">
+              <button type="button" class="toggle-password" onclick="toggleCfTokenVisibility()">Show</button>
+            </div>
+            <span class="form-hint">Your Cloudflare API token with Workers AI permissions</span>
           </div>
           
           <div class="form-actions">
@@ -1697,6 +1714,7 @@ function appendChatMsg(role, text, isError) {
 }
 
 async function sendChat() {
+  if (!requireAuth()) return;
   if (state.chatStreaming) return;
   const input = document.getElementById('chatInput');
   const text = input.value.trim();
@@ -1712,7 +1730,7 @@ async function sendChat() {
   let full = '';
 
   try {
-    const res = await fetch('/v1/chat/completions', {
+    const res = await authFetch('/v1/chat/completions', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({model:state.chatModel, messages:state.chatHistory, stream:true})
     });
@@ -1827,6 +1845,7 @@ function onImageEditFileSelected() {
 }
 
 async function generateImage() {
+  if (!requireAuth()) return;
   const prompt = document.getElementById('imagePrompt').value.trim();
   if (!prompt) return;
   const size = document.getElementById('imageSize').value;
@@ -1875,7 +1894,7 @@ async function generateImage() {
 
 async function submitImageRequest(payload, btn, out, pollStatus) {
   try {
-    const res = await fetch('/v1/images/generations', {
+    const res = await authFetch('/v1/images/generations', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify(payload)
     });
@@ -2358,6 +2377,7 @@ function appendHeroMsg(role, text) {
 }
 
 async function heroChat() {
+  if (!requireAuth()) return;
   if (heroStreaming) return;
   const input = document.getElementById('heroInput');
   const text = input.value.trim();
@@ -2371,7 +2391,7 @@ async function heroChat() {
   const bubble = appendHeroMsg('assistant','');
   let full = '';
   try {
-    const res = await fetch('/v1/chat/completions', {
+    const res = await authFetch('/v1/chat/completions', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({model, messages: heroChatHistory, stream:true})
     });
@@ -2410,6 +2430,35 @@ async function heroChat() {
 let currentUser = null;
 let authToken = null;
 
+// Helper to make authenticated requests
+async function authFetch(url, options = {}) {
+  const token = localStorage.getItem('auth_token');
+  if (token) {
+    options.headers = {
+      ...options.headers,
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+  }
+  return fetch(url, options);
+}
+
+// Auth Guard: Call this before any AI tool action (Chat, Image Gen, etc.)
+function requireAuth() {
+  if (!currentUser) {
+    showMessage('You must be logged in to use AI tools. Please log in or sign up.', 'error');
+    openModal('loginModal');
+    return false;
+  }
+  // Also check if credentials are configured
+  if (!window.userCredentials || !window.userCredentials.apiKeySet) {
+    showMessage('Please configure your API credentials in Profile Settings first.', 'error');
+    navigate('profile');
+    return false;
+  }
+  return true;
+}
+
 // Check authentication status on page load
 async function checkAuthStatus() {
   try {
@@ -2427,14 +2476,11 @@ async function checkAuthStatus() {
 // Fetch current user data
 async function fetchCurrentUser() {
   try {
-    const res = await fetch('/api/auth/me', {
-      headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
-    });
+    const res = await authFetch('/api/auth/me');
     const data = await res.json();
     
     if (data.authenticated) {
       currentUser = data.user;
-      // Store credentials status
       window.userCredentials = data.credentials;
     } else {
       currentUser = null;
@@ -2487,6 +2533,27 @@ function updateProfilePage() {
   // Load saved credentials into form
   if (window.userCredentials) {
     document.getElementById('workspaceId').value = window.userCredentials.workspaceId || '';
+    
+    // For security, don't show actual API key or token - just indicate they're set
+    const apiKeyInput = document.getElementById('apiKey');
+    if (window.userCredentials.apiKeySet && apiKeyInput) {
+      apiKeyInput.value = '••••••••'; // Masked
+    }
+    
+    const cfAccountInput = document.getElementById('cfAccountId');
+    const cfTokenInput = document.getElementById('cfApiToken');
+    
+    if (window.userCredentials.cloudflareAccountIdSet && cfAccountInput) {
+      cfAccountInput.value = window.userCredentials.cloudflareAccountId || '••••••••';
+    } else if (cfAccountInput) {
+      cfAccountInput.placeholder = 'Not configured';
+    }
+    
+    if (window.userCredentials.cloudflareApiTokenSet && cfTokenInput) {
+      cfTokenInput.value = '••••••••'; // Don't show actual token
+    } else if (cfTokenInput) {
+      cfTokenInput.placeholder = 'Not configured';
+    }
   }
 }
 
@@ -2546,6 +2613,20 @@ function toggleApiKeyVisibility() {
   }
 }
 
+// Toggle Cloudflare token visibility
+function toggleCfTokenVisibility() {
+  const cfTokenInput = document.getElementById('cfApiToken');
+  // Find the button that was clicked (the one inside the same wrapper as the input)
+  const toggleBtn = cfTokenInput.parentElement.querySelector('.toggle-password');
+  if (cfTokenInput.type === 'password') {
+    cfTokenInput.type = 'text';
+    if (toggleBtn) toggleBtn.textContent = 'Hide';
+  } else {
+    cfTokenInput.type = 'password';
+    if (toggleBtn) toggleBtn.textContent = 'Show';
+  }
+}
+
 // Show message
 function showMessage(message, type = 'info') {
   // Try to find credentials message box first
@@ -2599,9 +2680,11 @@ document.getElementById('credentialsForm')?.addEventListener('submit', async (e)
   
   const workspaceId = document.getElementById('workspaceId').value.trim();
   const apiKey = document.getElementById('apiKey').value.trim();
+  const cfAccountId = document.getElementById('cfAccountId').value.trim();
+  const cfApiToken = document.getElementById('cfApiToken').value.trim();
   
   if (!workspaceId || !apiKey) {
-    showMessage('Please fill in both Workspace ID and API Key', 'error');
+    showMessage('DashScope Workspace ID and API Key are required!', 'error');
     return;
   }
   
@@ -2616,13 +2699,23 @@ document.getElementById('credentialsForm')?.addEventListener('submit', async (e)
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${authToken}`
       },
-      body: JSON.stringify({ workspaceId, apiKey })
+      body: JSON.stringify({ 
+        workspaceId, 
+        apiKey,
+        cloudflareAccountId: cfAccountId || null,
+        cloudflareApiToken: cfApiToken || null
+      })
     });
     
     const data = await res.json();
     
     if (data.success) {
-      window.userCredentials = { workspaceId, apiKeySet: true };
+      window.userCredentials = { 
+        workspaceId, 
+        apiKeySet: true,
+        cloudflareAccountIdSet: !!cfAccountId,
+        cloudflareApiTokenSet: !!cfApiToken
+      };
       showMessage('Credentials saved successfully!', 'success');
       updateProfilePage();
       checkHealth(); // Refresh health check to show new workspace
