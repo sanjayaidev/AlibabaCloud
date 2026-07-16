@@ -597,6 +597,117 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
 .fade-up-2{animation-delay:.1s}
 .fade-up-3{animation-delay:.15s}
 .fade-up-4{animation-delay:.2s}
+
+/* Modal Styles */
+.modal{
+  display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(4px);overflow:auto;
+}
+.modal.active{display:flex;align-items:center;justify-content:center}
+.modal-content{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:32px;max-width:420px;width:90%;
+  position:relative;box-shadow:0 24px 64px rgba(0,0,0,.5);
+  animation:modalSlideIn .3s ease-out;
+}
+@keyframes modalSlideIn{
+  from{transform:translateY(-30px);opacity:0}
+  to{transform:translateY(0);opacity:1}
+}
+.modal .close{
+  position:absolute;right:16px;top:14px;font-size:24px;
+  color:var(--text3);cursor:pointer;transition:color .2s;
+  background:none;border:none;padding:0;line-height:1;
+}
+.modal .close:hover{color:var(--text)}
+.modal h2{
+  font-family:var(--display);font-size:22px;font-weight:800;
+  margin-bottom:24px;color:var(--text);letter-spacing:-.02em;
+}
+.form-group{margin-bottom:20px}
+.form-group label{
+  display:block;font-size:13px;font-weight:500;color:var(--text2);
+  margin-bottom:8px;
+}
+.form-group input{
+  width:100%;padding:11px 14px;background:var(--surface2);
+  border:1px solid var(--border2);border-radius:var(--r2);
+  color:var(--text);font-size:14px;font-family:var(--body);
+  transition:border-color .2s,box-shadow .2s;
+}
+.form-group input:focus{
+  outline:none;border-color:var(--jade);
+  box-shadow:0 0 0 3px var(--jade2);
+}
+.form-group input::placeholder{color:var(--text3)}
+.form-hint{
+  display:block;font-size:11px;color:var(--text3);
+  margin-top:6px;font-style:italic;
+}
+.password-input-wrapper{position:relative}
+.toggle-password{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  background:none;border:none;color:var(--text3);font-size:12px;
+  cursor:pointer;padding:4px 8px;border-radius:4px;
+  transition:all .2s;font-family:var(--mono);
+}
+.toggle-password:hover{color:var(--jade);background:var(--jade2)}
+.modal-footer{
+  margin-top:20px;text-align:center;font-size:13px;color:var(--text3);
+}
+.modal-footer a{color:var(--jade);text-decoration:none;font-weight:500}
+.modal-footer a:hover{text-decoration:underline}
+.message-box{
+  padding:12px 16px;border-radius:var(--r2);font-size:13px;
+  margin-top:16px;display:none;
+}
+.message-box.success{
+  background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);
+  color:#4ade80;display:block;
+}
+.message-box.error{
+  background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.2);
+  color:var(--red);display:block;
+}
+
+/* Profile Page Styles */
+.profile-container{
+  max-width:700px;margin:0 auto;
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--r);padding:32px;
+}
+.profile-section{margin-bottom:32px;padding-bottom:32px;border-bottom:1px solid var(--border)}
+.profile-section:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none}
+.profile-section-title{
+  font-family:var(--display);font-size:18px;font-weight:800;
+  color:var(--text);margin-bottom:12px;letter-spacing:-.02em;
+}
+.profile-description{
+  font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:20px;
+}
+.info-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 0;border-bottom:1px solid var(--border);
+}
+.info-row:last-child{border-bottom:none}
+.info-label{font-size:13px;color:var(--text3);font-weight:500}
+.info-value{font-size:13px;color:var(--text);font-family:var(--mono)}
+.status-badge{
+  padding:4px 10px;border-radius:12px;font-size:11px;
+  font-weight:600;text-transform:uppercase;letter-spacing:.05em;
+}
+.status-badge.configured{
+  background:rgba(34,197,94,.12);color:#4ade80;
+  border:1px solid rgba(34,197,94,.2);
+}
+.status-badge.not-configured{
+  background:rgba(251,191,36,.12);color:#fbbf24;
+  border:1px solid rgba(251,191,36,.2);
+}
+.credentials-form{margin-top:20px}
+.form-actions{display:flex;gap:12px;margin-top:24px}
+.form-actions .btn-primary{flex:1}
+.form-actions .btn-secondary{flex:1}
 </style>
 </head>
 <body>
@@ -2399,14 +2510,28 @@ async function handleLogout() {
 // Open modal
 function openModal(modalId) {
   const modal = document.getElementById(modalId);
-  if (modal) modal.style.display = 'block';
+  if (modal) {
+    modal.classList.add('active');
+    modal.style.display = 'flex';
+  }
 }
 
 // Close modal
 function closeModal(modalId) {
   const modal = document.getElementById(modalId);
-  if (modal) modal.style.display = 'none';
+  if (modal) {
+    modal.classList.remove('active');
+    modal.style.display = 'none';
+  }
 }
+
+// Close modal when clicking outside
+window.addEventListener('click', (e) => {
+  if (e.target.classList.contains('modal')) {
+    e.target.classList.remove('active');
+    e.target.style.display = 'none';
+  }
+});
 
 // Toggle API key visibility
 function toggleApiKeyVisibility() {
@@ -2423,8 +2548,35 @@ function toggleApiKeyVisibility() {
 
 // Show message
 function showMessage(message, type = 'info') {
-  const msgBox = document.getElementById('credentialsMessage');
-  if (!msgBox) return;
+  // Try to find credentials message box first
+  let msgBox = document.getElementById('credentialsMessage');
+  
+  // If not found or we're in a modal context, create/use a global message element
+  if (!msgBox || (type !== 'info' && !msgBox.offsetParent)) {
+    // Check for existing global message container
+    let globalMsg = document.getElementById('globalMessage');
+    if (!globalMsg) {
+      globalMsg = document.createElement('div');
+      globalMsg.id = 'globalMessage';
+      globalMsg.style.cssText = 'position:fixed;top:70px;right:20px;z-index:3000;max-width:400px;';
+      document.body.appendChild(globalMsg);
+    }
+    
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'message-box ' + type;
+    msgDiv.textContent = message;
+    msgDiv.style.display = 'block';
+    
+    globalMsg.innerHTML = '';
+    globalMsg.appendChild(msgDiv);
+    
+    setTimeout(() => {
+      if (globalMsg && globalMsg.parentNode) {
+        globalMsg.parentNode.removeChild(globalMsg);
+      }
+    }, 5000);
+    return;
+  }
   
   msgBox.textContent = message;
   msgBox.className = 'message-box ' + type;
