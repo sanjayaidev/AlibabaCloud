@@ -620,6 +620,15 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
   <div class="nav-right">
     <div class="health-pill"><span class="dot" id="healthDot"></span><span id="healthLabel">checking</span></div>
     <span class="ws-tag" id="wsTag">ws-…</span>
+    <div id="authButtons" class="auth-buttons">
+      <button class="btn-secondary" onclick="openModal('loginModal')">Login</button>
+      <button class="btn-primary" onclick="openModal('signupModal')">Sign Up</button>
+    </div>
+    <div id="userInfo" class="user-info" style="display: none;">
+      <span id="userEmailDisplay" class="user-email"></span>
+      <button class="btn-secondary" id="profileBtn" onclick="navigate('profile')">Profile</button>
+      <button class="btn-secondary" id="logoutBtn" onclick="handleLogout()">Logout</button>
+    </div>
   </div>
 </nav>
 
@@ -1150,6 +1159,119 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--body);height:
       <div class="embed-dims" id="embedDims" style="display:none"></div>
       <div class="embed-result" id="embedResult">Embedding vector will appear here…</div>
     </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- PROFILE PAGE                                                             -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-profile">
+  <div class="profile-page">
+    <div class="breadcrumb">
+      <a onclick="navigate('home')">Home</a><span>›</span>
+      <span style="color:var(--text2)">Profile Settings</span>
+    </div>
+    <h1 class="page-h1">⚙️ Profile Settings</h1>
+    <p class="page-sub">Manage your account credentials and API configuration.</p>
+
+    <div class="profile-container">
+      <!-- Account Info Section -->
+      <div class="profile-section">
+        <h2 class="profile-section-title">Account Information</h2>
+        <div class="profile-info-card">
+          <div class="info-row">
+            <span class="info-label">Email:</span>
+            <span id="profileEmail" class="info-value">-</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Member since:</span>
+            <span id="profileCreatedAt" class="info-value">-</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Status:</span>
+            <span id="profileStatus" class="info-value status-badge">Not Configured</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- API Credentials Section -->
+      <div class="profile-section">
+        <h2 class="profile-section-title">API Credentials (BYOK)</h2>
+        <p class="profile-description">Configure your Alibaba Cloud workspace credentials. These are stored securely and used for all API requests.</p>
+        
+        <form id="credentialsForm" class="credentials-form">
+          <div class="form-group">
+            <label for="workspaceId">Workspace ID</label>
+            <input type="text" id="workspaceId" placeholder="Enter your Workspace ID (e.g., ws-xxxxxxxx)" required>
+            <span class="form-hint">Your Alibaba Cloud Model Studio workspace identifier</span>
+          </div>
+          
+          <div class="form-group">
+            <label for="apiKey">API Key</label>
+            <div class="password-input-wrapper">
+              <input type="password" id="apiKey" placeholder="Enter your API Key" required>
+              <button type="button" class="toggle-password" onclick="toggleApiKeyVisibility()">Show</button>
+            </div>
+            <span class="form-hint">Keep your API key secure. Never share it publicly.</span>
+          </div>
+          
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="saveCredentialsBtn">💾 Save Credentials</button>
+            <button type="button" class="btn-secondary" id="testConnectionBtn" onclick="testApiConnection()">🔌 Test Connection</button>
+          </div>
+        </form>
+        
+        <div id="credentialsMessage" class="message-box" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- MODALS                                                                   -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+
+<!-- Login Modal -->
+<div id="loginModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal('loginModal')">&times;</span>
+    <h2>Login to Your Account</h2>
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="loginEmail">Email</label>
+        <input type="email" id="loginEmail" placeholder="your@email.com" required>
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%">Login</button>
+    </form>
+    <p class="modal-footer">Don't have an account? <a href="#" onclick="closeModal('loginModal'); openModal('signupModal')">Sign up</a></p>
+  </div>
+</div>
+
+<!-- Signup Modal -->
+<div id="signupModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal('signupModal')">&times;</span>
+    <h2>Create Your Account</h2>
+    <form id="signupForm">
+      <div class="form-group">
+        <label for="signupEmail">Email</label>
+        <input type="email" id="signupEmail" placeholder="your@email.com" required>
+      </div>
+      <div class="form-group">
+        <label for="signupPassword">Password</label>
+        <input type="password" id="signupPassword" placeholder="At least 6 characters" required minlength="6">
+      </div>
+      <div class="form-group">
+        <label for="signupConfirmPassword">Confirm Password</label>
+        <input type="password" id="signupConfirmPassword" placeholder="Re-enter password" required>
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%">Sign Up</button>
+    </form>
+    <p class="modal-footer">Already have an account? <a href="#" onclick="closeModal('signupModal'); openModal('loginModal')">Login</a></p>
   </div>
 </div>
 
@@ -2172,6 +2294,346 @@ async function heroChat() {
   heroStreaming = false;
   document.getElementById('heroSend').disabled = false;
 }
+
+// ── AUTHENTICATION & PROFILE MANAGEMENT ──────────────────────────────────────
+let currentUser = null;
+let authToken = null;
+
+// Check authentication status on page load
+async function checkAuthStatus() {
+  try {
+    const storedToken = localStorage.getItem('auth_token');
+    if (storedToken) {
+      authToken = storedToken;
+      await fetchCurrentUser();
+    }
+    updateAuthUI();
+  } catch (err) {
+    console.error('Auth check failed:', err);
+  }
+}
+
+// Fetch current user data
+async function fetchCurrentUser() {
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
+    });
+    const data = await res.json();
+    
+    if (data.authenticated) {
+      currentUser = data.user;
+      // Store credentials status
+      window.userCredentials = data.credentials;
+    } else {
+      currentUser = null;
+      window.userCredentials = null;
+    }
+  } catch (err) {
+    console.error('Failed to fetch user:', err);
+    currentUser = null;
+  }
+}
+
+// Update UI based on auth state
+function updateAuthUI() {
+  const authButtons = document.getElementById('authButtons');
+  const userInfo = document.getElementById('userInfo');
+  
+  if (currentUser) {
+    if (authButtons) authButtons.style.display = 'none';
+    if (userInfo) {
+      userInfo.style.display = 'flex';
+      document.getElementById('userEmailDisplay').textContent = currentUser.email;
+    }
+    // Update profile page if loaded
+    updateProfilePage();
+  } else {
+    if (authButtons) authButtons.style.display = 'flex';
+    if (userInfo) userInfo.style.display = 'none';
+  }
+}
+
+// Update profile page content
+function updateProfilePage() {
+  if (!currentUser) return;
+  
+  const emailEl = document.getElementById('profileEmail');
+  const createdAtEl = document.getElementById('profileCreatedAt');
+  const statusEl = document.getElementById('profileStatus');
+  
+  if (emailEl) emailEl.textContent = currentUser.email;
+  if (createdAtEl) {
+    const date = new Date(currentUser.createdAt);
+    createdAtEl.textContent = date.toLocaleDateString();
+  }
+  if (statusEl) {
+    const hasCreds = window.userCredentials && window.userCredentials.apiKeySet;
+    statusEl.textContent = hasCreds ? '✓ Configured' : '⚠️ Not Configured';
+    statusEl.className = 'info-value status-badge ' + (hasCreds ? 'configured' : 'not-configured');
+  }
+  
+  // Load saved credentials into form
+  if (window.userCredentials) {
+    document.getElementById('workspaceId').value = window.userCredentials.workspaceId || '';
+  }
+}
+
+// Handle logout
+async function handleLogout() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } catch (err) {
+    console.error('Logout error:', err);
+  }
+  
+  localStorage.removeItem('auth_token');
+  authToken = null;
+  currentUser = null;
+  window.userCredentials = null;
+  updateAuthUI();
+  showMessage('Logged out successfully', 'success');
+  navigate('home');
+}
+
+// Open modal
+function openModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.style.display = 'block';
+}
+
+// Close modal
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.style.display = 'none';
+}
+
+// Toggle API key visibility
+function toggleApiKeyVisibility() {
+  const apiKeyInput = document.getElementById('apiKey');
+  const toggleBtn = document.querySelector('.toggle-password');
+  if (apiKeyInput.type === 'password') {
+    apiKeyInput.type = 'text';
+    if (toggleBtn) toggleBtn.textContent = 'Hide';
+  } else {
+    apiKeyInput.type = 'password';
+    if (toggleBtn) toggleBtn.textContent = 'Show';
+  }
+}
+
+// Show message
+function showMessage(message, type = 'info') {
+  const msgBox = document.getElementById('credentialsMessage');
+  if (!msgBox) return;
+  
+  msgBox.textContent = message;
+  msgBox.className = 'message-box ' + type;
+  msgBox.style.display = 'block';
+  
+  setTimeout(() => {
+    msgBox.style.display = 'none';
+  }, 5000);
+}
+
+// Save credentials
+document.getElementById('credentialsForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  if (!authToken) {
+    showMessage('Please login first', 'error');
+    openModal('loginModal');
+    return;
+  }
+  
+  const workspaceId = document.getElementById('workspaceId').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+  
+  if (!workspaceId || !apiKey) {
+    showMessage('Please fill in both Workspace ID and API Key', 'error');
+    return;
+  }
+  
+  const saveBtn = document.getElementById('saveCredentialsBtn');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Saving...';
+  
+  try {
+    const res = await fetch('/api/auth/credentials', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ workspaceId, apiKey })
+    });
+    
+    const data = await res.json();
+    
+    if (data.success) {
+      window.userCredentials = { workspaceId, apiKeySet: true };
+      showMessage('Credentials saved successfully!', 'success');
+      updateProfilePage();
+      checkHealth(); // Refresh health check to show new workspace
+    } else {
+      showMessage(data.error || 'Failed to save credentials', 'error');
+    }
+  } catch (err) {
+    console.error('Save error:', err);
+    showMessage('Network error. Please try again.', 'error');
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '💾 Save Credentials';
+  }
+});
+
+// Test API connection
+async function testApiConnection() {
+  if (!authToken) {
+    showMessage('Please login first', 'error');
+    openModal('loginModal');
+    return;
+  }
+  
+  const workspaceId = document.getElementById('workspaceId').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+  
+  if (!workspaceId || !apiKey) {
+    showMessage('Please enter Workspace ID and API Key first', 'error');
+    return;
+  }
+  
+  const testBtn = document.getElementById('testConnectionBtn');
+  testBtn.disabled = true;
+  testBtn.textContent = 'Testing...';
+  
+  try {
+    const res = await fetch('/health', {
+      headers: {
+        'Authorization': `Bearer ${authToken}`,
+        'X-Workspace-Id': workspaceId,
+        'X-API-Key': apiKey
+      }
+    });
+    
+    const data = await res.json();
+    
+    if (data.status === 'ok' || data.apiKeyConfigured) {
+      showMessage('✓ Connection successful! Your credentials are valid.', 'success');
+    } else {
+      showMessage('✗ Connection failed. Please check your credentials.', 'error');
+    }
+  } catch (err) {
+    console.error('Test error:', err);
+    showMessage('✗ Network error. Please check your connection.', 'error');
+  } finally {
+    testBtn.disabled = false;
+    testBtn.textContent = '🔌 Test Connection';
+  }
+}
+
+// Login handler
+document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value.trim();
+  
+  if (!email || !password) {
+    showMessage('Please fill in all fields', 'error');
+    return;
+  }
+  
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Logging in...';
+  
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    
+    const data = await res.json();
+    
+    if (data.success) {
+      authToken = data.token;
+      localStorage.setItem('auth_token', authToken);
+      await fetchCurrentUser();
+      updateAuthUI();
+      closeModal('loginModal');
+      showMessage('Login successful!', 'success');
+      navigate('profile');
+    } else {
+      showMessage(data.error || 'Login failed', 'error');
+    }
+  } catch (err) {
+    console.error('Login error:', err);
+    showMessage('Network error. Please try again.', 'error');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Login';
+  }
+});
+
+// Signup handler
+document.getElementById('signupForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value.trim();
+  const confirmPassword = document.getElementById('signupConfirmPassword').value.trim();
+  
+  if (!email || !password || !confirmPassword) {
+    showMessage('Please fill in all fields', 'error');
+    return;
+  }
+  
+  if (password !== confirmPassword) {
+    showMessage('Passwords do not match', 'error');
+    return;
+  }
+  
+  if (password.length < 6) {
+    showMessage('Password must be at least 6 characters', 'error');
+    return;
+  }
+  
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Creating account...';
+  
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    
+    const data = await res.json();
+    
+    if (data.success) {
+      authToken = data.token;
+      localStorage.setItem('auth_token', authToken);
+      await fetchCurrentUser();
+      updateAuthUI();
+      closeModal('signupModal');
+      showMessage('Account created successfully!', 'success');
+      navigate('profile');
+    } else {
+      showMessage(data.error || 'Registration failed', 'error');
+    }
+  } catch (err) {
+    console.error('Signup error:', err);
+    showMessage('Network error. Please try again.', 'error');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Sign Up';
+  }
+});
+
+// Initialize auth on page load
+checkAuthStatus();
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
 checkHealth();
