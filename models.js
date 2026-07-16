@@ -267,11 +267,13 @@ export const REGIONS = {
   singapore: {
     id: 'singapore',
     name: 'Singapore',
-    workspaceId: WORKSPACE_ID,
-    baseUrl: `https://${WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com`,
+    baseUrl: 'https://[WORKSPACE_ID].ap-southeast-1.maas.aliyuncs.com', // Placeholder
     description: 'Asia-Pacific region with full model support',
   },
 };
+
+export function getBaseUrl() { return REGIONS.singapore.baseUrl; }
+export function getWorkspaceId() { return 'USER_SPECIFIC'; }
 
 export function getModelsByCategory(category) {
   return MODELS[category] || [];
