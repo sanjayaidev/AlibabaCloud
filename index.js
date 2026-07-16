@@ -1,7 +1,7 @@
 // index.js
 import express from "express";
 import cors from "cors";
-import { getAllModels, getModelById, getBaseUrl, getWorkspaceId } from "./models.js";
+import { getAllModels, getModelById } from "./models.js";
 import { isCloudflareConfigured, getCloudflareBaseUrl, getCloudflareHeaders, getAllCloudflareModels, getCloudflareModelById } from "./cloudflare.js";
 import path from "path";
 import { fileURLToPath } from "url";
