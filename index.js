@@ -15,12 +15,29 @@ import { fileURLToPath } from "url";
 import fetch from "node-fetch";
 import multer from "multer";
 import FormData from "form-data";
+import cookieParser from 'cookie-parser';
+import { 
+  initDatabase, 
+  registerUser, 
+  loginUser, 
+  getUserCredentials, 
+  saveUserCredentials, 
+  getUserById,
+  authenticateToken,
+  optionalAuth
+} from "./db.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Initialize database on startup
+initDatabase().catch(err => {
+  console.error('Failed to initialize database:', err.message);
+  process.exit(1);
+});
 
 // ── API Key for Singapore ──────────────────────────────────────────────────
 const ALIBABA_API_KEY = process.env.ALIBABA_API_KEY_SINGAPORE || process.env.ALIBABA_API_KEY;
@@ -102,19 +119,21 @@ function getAllUsage() {
 
 // ── Auth helper ─────────────────────────────────────────────────────────────
 function requireApiKey(req, res) {
-  if (!ALIBABA_API_KEY) {
+  const creds = getApiCredentials(req);
+  if (!creds.apiKey) {
     res.status(500).json({ 
-      error: "ALIBABA_API_KEY_SINGAPORE is not configured on this server.",
-      workspace: WORKSPACE_ID,
+      error: "API key is not configured. Please login and set your BYOK credentials.",
+      workspace: creds.workspaceId,
+      requiresAuth: !creds.isUserSpecific
     });
     return false;
   }
   return true;
 }
 
-function aliHeaders(extra = {}) {
+function aliHeaders(apiKey, extra = {}) {
   return {
-    Authorization: `Bearer ${ALIBABA_API_KEY}`,
+    Authorization: `Bearer ${apiKey}`,
     ...extra,
   };
 }
@@ -126,7 +145,29 @@ app.use(cors({
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
 app.use(express.json({ limit: "10mb" }));
+app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
+
+// Helper to get API key and workspace for a request (user-specific or global)
+function getApiCredentials(req) {
+  // If user is authenticated, use their credentials
+  if (req.user && req.user.userId) {
+    const creds = getUserCredentials(req.user.userId, 'singapore');
+    if (creds && creds.workspace_id && creds.api_key) {
+      return {
+        apiKey: creds.api_key,
+        workspaceId: creds.workspace_id,
+        isUserSpecific: true
+      };
+    }
+  }
+  // Fall back to global env vars
+  return {
+    apiKey: ALIBABA_API_KEY,
+    workspaceId: WORKSPACE_ID,
+    isUserSpecific: false
+  };
+}
 
 // ── Root ────────────────────────────────────────────────────────────────────
 app.get("/", (req, res) => {
@@ -218,8 +259,16 @@ app.get("/usage", (req, res) => {
 });
 
 // ── /v1/chat/completions ────────────────────────────────────────────────────
-app.post("/v1/chat/completions", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+app.post("/v1/chat/completions", optionalAuth, async (req, res) => {
+  const creds = getApiCredentials(req);
+  
+  if (!creds.apiKey) {
+    return res.status(500).json({ 
+      error: "API key is not configured. Please login and set your BYOK credentials in Profile.",
+      workspace: creds.workspaceId,
+      requiresAuth: true
+    });
+  }
 
   const { model, messages, stream = false, ...options } = req.body;
   if (!model)    return res.status(400).json({ error: "model is required" });
@@ -234,7 +283,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   }
 
   const url = `${BASE_URL}/compatible-mode/v1/chat/completions`;
-  console.log(`➜ chat  model=${model}  stream=${stream}`);
+  console.log(`➜ chat  model=${model}  stream=${stream}  user=${req.user ? req.user.userId : 'anonymous'}`);
 
   // Special handling for qwen3-14b
   let payload = { model, messages, stream, ...options };
@@ -245,7 +294,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   try {
     const upstreamRes = await fetch(url, {
       method: "POST",
-      headers: aliHeaders({ "Content-Type": "application/json" }),
+      headers: aliHeaders(creds.apiKey, { "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     });
 
@@ -340,8 +389,15 @@ app.post("/v1/chat/completions", async (req, res) => {
 });
 
 // ── /v1/embeddings ──────────────────────────────────────────────────────────
-app.post("/v1/embeddings", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+app.post("/v1/embeddings", optionalAuth, async (req, res) => {
+  const creds = getApiCredentials(req);
+  
+  if (!creds.apiKey) {
+    return res.status(500).json({ 
+      error: "API key is not configured. Please login and set your BYOK credentials.",
+      requiresAuth: true
+    });
+  }
 
   const { model, input, ...options } = req.body;
   if (!model) return res.status(400).json({ error: "model is required" });
@@ -369,7 +425,7 @@ app.post("/v1/embeddings", async (req, res) => {
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: aliHeaders({ 'Content-Type': 'application/json' }),
+        headers: aliHeaders(creds.apiKey, { 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload),
       });
       const data = await response.json();
@@ -387,12 +443,12 @@ app.post("/v1/embeddings", async (req, res) => {
   }
 
   const url = `${BASE_URL}/compatible-mode/v1/embeddings`;
-  console.log(`➜ embeddings  model=${model}`);
+  console.log(`➜ embeddings  model=${model}  user=${req.user ? req.user.userId : 'anonymous'}`);
 
   try {
     const upstreamRes = await fetch(url, {
       method: "POST",
-      headers: aliHeaders({ "Content-Type": "application/json" }),
+      headers: aliHeaders(creds.apiKey, { "Content-Type": "application/json" }),
       body: JSON.stringify({ model, input, ...options }),
     });
 
@@ -415,8 +471,15 @@ app.post("/v1/embeddings", async (req, res) => {
 });
 
 // ── /v1/images/generations ──────────────────────────────────────────────────
-app.post("/v1/images/generations", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+app.post("/v1/images/generations", optionalAuth, async (req, res) => {
+  const creds = getApiCredentials(req);
+  
+  if (!creds.apiKey) {
+    return res.status(500).json({ 
+      error: "API key is not configured. Please login and set your BYOK credentials.",
+      requiresAuth: true
+    });
+  }
 
   const { model, prompt, n = 1, size, image, ...options } = req.body;
   if (!prompt && !image) return res.status(400).json({ error: "prompt or image is required" });
@@ -505,10 +568,10 @@ app.post("/v1/images/generations", async (req, res) => {
     }
   }
 
-  console.log(`➜ image gen  model=${model}  url=${url}`);
+  console.log(`➜ image gen  model=${model}  url=${url}  user=${req.user ? req.user.userId : 'anonymous'}`);
 
   try {
-    const headers = aliHeaders({ 'Content-Type': 'application/json' });
+    const headers = aliHeaders(creds.apiKey, { 'Content-Type': 'application/json' });
     if (isAsyncT2I) {
       headers['X-DashScope-Async'] = 'enable';
     }
@@ -560,14 +623,16 @@ app.post("/v1/images/generations", async (req, res) => {
 });
 
 // ── Poll task ────────────────────────────────────────────────────────────────
-app.get("/v1/images/task/:taskId", async (req, res) => {
+app.get("/v1/images/task/:taskId", optionalAuth, async (req, res) => {
+  const creds = getApiCredentials(req);
+  if (!creds.apiKey) return res.status(500).json({ error: "API key is not configured.", requiresAuth: true });
   if (!requireApiKey(req, res)) return;
 
   const { taskId } = req.params;
 
   try {
     const response = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, {
-      headers: aliHeaders()
+      headers: aliHeaders(creds.apiKey)
     });
 
     const data = await response.json();
@@ -597,8 +662,15 @@ app.get("/v1/images/task/:taskId", async (req, res) => {
 // ── /v1/videos/generations ──────────────────────────────────────────────────
 // Real DashScope video-synthesis endpoint (separate from image generation).
 // Docs: https://www.alibabacloud.com/help/en/model-studio/image-to-video-api-reference
-app.post("/v1/videos/generations", async (req, res) => {
-  if (!requireApiKey(req, res)) return;
+app.post("/v1/videos/generations", optionalAuth, async (req, res) => {
+  const creds = getApiCredentials(req);
+  
+  if (!creds.apiKey) {
+    return res.status(500).json({ 
+      error: "API key is not configured. Please login and set your BYOK credentials.",
+      requiresAuth: true
+    });
+  }
 
   const {
     model, prompt, image, img_url, audio_url, mediaType,
@@ -661,7 +733,7 @@ app.post("/v1/videos/generations", async (req, res) => {
   const payload = { model, input, parameters };
   const url = `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`;
   const providerType = isR2V ? 'r2v' : isI2V ? 'i2v' : 't2v';
-  console.log(`➜ video gen  model=${model}  provider=${providerType}`);
+  console.log(`➜ video gen  model=${model}  provider=${providerType}  user=${req.user ? req.user.userId : 'anonymous'}`);
 
   try {
     // Video generation is ALWAYS async — DashScope rejects synchronous
@@ -705,7 +777,7 @@ app.get("/v1/videos/task/:taskId", async (req, res) => {
 
   try {
     const response = await fetch(`${BASE_URL}/api/v1/tasks/${taskId}`, {
-      headers: aliHeaders(),
+      headers: aliHeaders(creds.apiKey),
     });
 
     const data = await response.json();
@@ -821,6 +893,128 @@ app.post("/cloudflare/tts", async (req, res) => {
   } catch (err) {
     console.error("❌ Cloudflare TTS error:", err.message);
     res.status(502).json({ error: "Bad gateway", detail: err.message });
+  }
+});
+
+// ── Auth Routes ──────────────────────────────────────────────────────────────
+
+// Register
+app.post("/api/auth/register", async (req, res) => {
+  const { email, password } = req.body;
+  
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required" });
+  }
+  
+  if (password.length < 6) {
+    return res.status(400).json({ error: "Password must be at least 6 characters" });
+  }
+  
+  const result = await registerUser(email, password);
+  
+  if (result.success) {
+    // Set token in cookie
+    res.cookie('token', result.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+    res.json({ success: true, user: result.user, token: result.token });
+  } else {
+    res.status(400).json({ success: false, error: result.error });
+  }
+});
+
+// Login
+app.post("/api/auth/login", async (req, res) => {
+  const { email, password } = req.body;
+  
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required" });
+  }
+  
+  const result = await loginUser(email, password);
+  
+  if (result.success) {
+    res.cookie('token', result.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+    res.json({ success: true, user: result.user, token: result.token });
+  } else {
+    res.status(401).json({ success: false, error: result.error });
+  }
+});
+
+// Logout
+app.post("/api/auth/logout", (req, res) => {
+  res.clearCookie('token');
+  res.json({ success: true });
+});
+
+// Get current user
+app.get("/api/auth/me", optionalAuth, async (req, res) => {
+  if (!req.user || !req.user.userId) {
+    return res.json({ authenticated: false });
+  }
+  
+  const user = await getUserById(req.user.userId);
+  if (!user) {
+    return res.json({ authenticated: false });
+  }
+  
+  const credentials = await getUserCredentials(req.user.userId, 'singapore');
+  
+  res.json({
+    authenticated: true,
+    user: {
+      id: user.id,
+      email: user.email,
+      createdAt: user.created_at
+    },
+    credentials: credentials ? {
+      workspaceId: credentials.workspace_id,
+      apiKeySet: !!credentials.api_key,
+      region: credentials.region
+    } : null
+  });
+});
+
+// Save user credentials (BYOK)
+app.post("/api/auth/credentials", authenticateToken, async (req, res) => {
+  const { workspaceId, apiKey } = req.body;
+  
+  if (!workspaceId || !apiKey) {
+    return res.status(400).json({ error: "Workspace ID and API key are required" });
+  }
+  
+  const result = await saveUserCredentials(req.user.userId, workspaceId, apiKey, 'singapore');
+  
+  if (result.success) {
+    res.json({ success: true, credentials: result.credentials });
+  } else {
+    res.status(400).json({ success: false, error: result.error });
+  }
+});
+
+// Get user credentials
+app.get("/api/auth/credentials", authenticateToken, async (req, res) => {
+  const credentials = await getUserCredentials(req.user.userId, 'singapore');
+  
+  if (credentials) {
+    res.json({
+      success: true,
+      credentials: {
+        workspaceId: credentials.workspace_id,
+        apiKeySet: !!credentials.api_key,
+        region: credentials.region
+      }
+    });
+  } else {
+    res.json({ success: true, credentials: null });
   }
 });
 
